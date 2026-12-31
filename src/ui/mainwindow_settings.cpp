@@ -63,6 +63,17 @@ QString MainWindow::recordText() const
         }
         out += line + QStringLiteral("\n");
     }
+    if (!variations_.isEmpty()) {
+        out += tr("\n变招：\n");
+        for (int v = 0; v < variations_.size(); ++v) {
+            out += tr("变招 %1：").arg(v + 1);
+            for (const Move &m : variations_.at(v)) {
+                out += (m.stone == Stone::Black ? QStringLiteral(" B") : QStringLiteral(" W"));
+                out += coordText(m.x, m.y);
+            }
+            out += QStringLiteral("\n");
+        }
+    }
     return out;
 }
 

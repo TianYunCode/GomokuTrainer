@@ -598,6 +598,7 @@ bool MainWindow::createVariation(int x, int y)
     branchPly_.append(reviewPly_);
     reviewMoves_.resize(reviewPly_);
     reviewMoves_.push_back(Move{x, y, stone});
+    variations_.append(reviewMoves_);
     setReviewPly(reviewPly_ + 1);
     statusBar()->showMessage(tr("已创建变招：第 %1 手 %2").arg(reviewPly_).arg(coordText(x, y)), 4000);
     return true;
@@ -1239,6 +1240,7 @@ void MainWindow::resumeFromReview()
     branchHistory_.clear();
     branchPly_.clear();
     reviewMoves_.clear();
+    variations_.clear();
     gameOver_ = false;
     engineSynced_ = false;
     analysisEngine_->abort();

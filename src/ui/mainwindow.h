@@ -150,6 +150,7 @@ private:
     int reviewPly_ = 0;
     QVector<Move> reviewMoves_;
     QVector<QVector<Move>> branchHistory_;
+    QVector<QVector<Move>> variations_;
     QVector<int> branchPly_;
     // 人类限时
     QTimer *humanTimer_ = nullptr;

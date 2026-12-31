@@ -717,6 +717,18 @@ Recent games:
         <source>已返回上一变招</source>
         <translation>Returned to the previous variation</translation>
     </message>
+    <message>
+        <source>
+变招：
+</source>
+        <translation>
+Variations:
+</translation>
+    </message>
+    <message>
+        <source>变招 %1：</source>
+        <translation>Variation %1:</translation>
+    </message>
 </context>
 <context>
     <name>gomoku::MatchDialog</name>
