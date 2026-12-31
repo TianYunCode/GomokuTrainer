@@ -19,6 +19,9 @@ struct EngineOptions {
     int timeoutMatchMs = 1800000;
     int timeLeftMs = -1;
     int boardSize = 15;
+    int threads = 1;      // Rapfi default_thread_num
+    int hashMb = 256;     // INFO max_memory
+    bool ponder = false;  // 后台思考（Rapfi）
 };
 
 enum class EngineKind {
@@ -45,6 +48,7 @@ public:
 
     // 新开一局：启动进程 -> START / INFO -> 若引擎先手则 BEGIN
     bool startNewGame();
+    bool startNewGame(bool requestMove);
 
     // 用 BOARD 命令把当前局面喂给引擎（会重启进程），引擎立即开始思考
     bool syncPosition(const Board &board);

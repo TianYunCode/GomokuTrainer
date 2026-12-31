@@ -23,6 +23,11 @@ struct GameSetup {
     int openingIndex = -1;        // -1 = 自由开局；否则为 allOpenings() 下标（连珠指定开局）
     int humanMoveLimitMs = 0;     // 0 = 不限时
     bool analysisEnabled = false;
+    bool swapRule = false;        // 三手交换（连珠，人类执白时生效）
+    bool hintCheck = true;        // 落子后提示引擎更推荐的着法
+    int engineThreads = 1;        // Rapfi 线程数
+    int engineHashMb = 256;       // 哈希内存（MB，Rapfi/INFO max_memory）
+    bool ponder = false;          // 后台思考（Rapfi）
 };
 
 class SetupDialog : public QDialog {
@@ -53,6 +58,11 @@ private:
     QCheckBox *coordsBox_ = nullptr;
     QCheckBox *forbiddenLosesBox_ = nullptr;
     QCheckBox *analysisBox_ = nullptr;
+    QCheckBox *swapBox_ = nullptr;
+    QCheckBox *hintCheckBox_ = nullptr;
+    QSpinBox *threadBox_ = nullptr;
+    QSpinBox *hashBox_ = nullptr;
+    QCheckBox *ponderBox_ = nullptr;
 
     QVector<EngineEntry> engines_;
 };

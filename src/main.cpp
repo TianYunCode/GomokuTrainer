@@ -3,6 +3,7 @@
 #include <QIcon>
 #include <QTimer>
 #include <QSettings>
+#include <QTranslator>
 
 #include "core/engineregistry.h"
 #include "ui/mainwindow.h"
@@ -12,13 +13,19 @@ int main(int argc, char *argv[])
     QApplication app(argc, argv);
     QApplication::setApplicationName(QStringLiteral("GomokuTrainer"));
     QApplication::setOrganizationName(QStringLiteral("GomokuTrainer"));
-    QApplication::setApplicationVersion(QStringLiteral("1.3.1"));
+    QApplication::setApplicationVersion(QStringLiteral("1.3.2"));
     // 便携模式：配置文件写在 exe 同目录的 GomokuTrainer 子目录
     QSettings::setDefaultFormat(QSettings::IniFormat);
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope,
                        QCoreApplication::applicationDirPath());
     app.setStyle(QStringLiteral("Fusion"));
     app.setWindowIcon(QIcon(QStringLiteral(":/icons/app.ico")));
+
+    QTranslator translator;
+    if (QSettings().value(QStringLiteral("ui/language")).toString() == QStringLiteral("en")
+        && translator.load(QStringLiteral(":/translations/gomoku_en.qm"))) {
+        app.installTranslator(&translator);
+    }
 
     gomoku::MainWindow window;
 

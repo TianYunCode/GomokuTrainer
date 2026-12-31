@@ -1,4 +1,4 @@
-# 五子棋训练器（GomokuTrainer）v1.3.1
+# 五子棋训练器（GomokuTrainer）v1.3.2
 
 Qt 6 / C++17 编写的人机对弈五子棋训练工具，AI 使用现成的 Gomocup（pbrain）引擎
 （Rapfi、Yixin2018、Tito2014、PentaZen2021、Pela2023、HForbid、HGarden、Hewer12、RenjuSolver）。
@@ -27,7 +27,18 @@ Qt 6 / C++17 编写的人机对弈五子棋训练工具，AI 使用现成的 Gom
 ## 运行
 
 直接运行打包版：../GomokuTrainer-win64/GomokuTrainer.exe，
-或运行安装包 GomokuTrainer_Setup_1.3.1.exe（Inno Setup，开始菜单 / 可选桌面快捷方式）。
+或运行安装包 GomokuTrainer_Setup_1.3.2.exe（Inno Setup，开始菜单 / 可选桌面快捷方式）。
+
+## v1.3.2 新增
+- 英文界面（视图 → 语言 / Language → English，重启后生效；234 条翻译全部完成）
+- 连珠“三手交换”（人类执白时前三手后可选择交换执子）
+- 引擎对战新增“循环赛（全部内置引擎两两对战）”
+- 棋盘样式：经典木纹 / 素雅浅色 / 墨韵深色
+- 引擎线程数 / 哈希内存配置（Rapfi 写入 config.toml 并发送 INFO max_memory）
+- 后台思考（ponder，仅 Rapfi）与“催促引擎（STOP）”菜单项
+- 对局统计扩展：引擎平均用时、禁手次数、最近对局历史
+- 连续失败 3 次自动禁用引擎；悬停禁手说明、首手天元提示
+- CI：tag 触发自动生成便携包 + Inno Setup 安装包 + GitHub Release
 
 ## v1.3.1 新增
 - 引擎对战对话框（Ctrl+M）：任选两个引擎、局数、时限、规则，黑白轮换自动对战，列出每局结果

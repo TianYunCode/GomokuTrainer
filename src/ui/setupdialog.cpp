@@ -87,6 +87,21 @@ SetupDialog::SetupDialog(QWidget *parent)
     form->addRow(QString(), forbiddenLosesBox_);
     analysisBox_ = new QCheckBox(tr("开局后自动分析（Rapfi/Yixin 支持多点分析）"), optionsBox);
     form->addRow(QString(), analysisBox_);
+    swapBox_ = new QCheckBox(tr("三手交换（连珠，人类执白时前三手后可选择交换执子）"), optionsBox);
+    form->addRow(QString(), swapBox_);
+    hintCheckBox_ = new QCheckBox(tr("落子后提示引擎更推荐的着法"), optionsBox);
+    form->addRow(QString(), hintCheckBox_);
+    threadBox_ = new QSpinBox(optionsBox);
+    threadBox_->setRange(1, 64);
+    threadBox_->setSuffix(tr(" 线程（Rapfi 生效）"));
+    form->addRow(tr("引擎线程数:"), threadBox_);
+    hashBox_ = new QSpinBox(optionsBox);
+    hashBox_->setRange(64, 8192);
+    hashBox_->setSingleStep(64);
+    hashBox_->setSuffix(tr(" MB（Rapfi 生效）"));
+    form->addRow(tr("引擎哈希内存:"), hashBox_);
+    ponderBox_ = new QCheckBox(tr("后台思考（ponder，仅 Rapfi 支持）"), optionsBox);
+    form->addRow(QString(), ponderBox_);
     root->addWidget(optionsBox);
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
@@ -148,6 +163,11 @@ void SetupDialog::setSetup(const GameSetup &setup)
     coordsBox_->setChecked(setup.showCoordinates);
     forbiddenLosesBox_->setChecked(setup.forbiddenLoses);
     analysisBox_->setChecked(setup.analysisEnabled);
+    swapBox_->setChecked(setup.swapRule);
+    hintCheckBox_->setChecked(setup.hintCheck);
+    threadBox_->setValue(setup.engineThreads);
+    hashBox_->setValue(setup.engineHashMb);
+    ponderBox_->setChecked(setup.ponder);
     const int oi = openingBox_->findData(setup.openingIndex);
     openingBox_->setCurrentIndex(oi >= 0 ? oi : 0);
     humanLimitBox_->setValue(setup.humanMoveLimitMs / 1000);
@@ -168,6 +188,11 @@ GameSetup SetupDialog::setup() const
     s.showCoordinates = coordsBox_->isChecked();
     s.forbiddenLoses = forbiddenLosesBox_->isChecked();
     s.analysisEnabled = analysisBox_->isChecked();
+    s.swapRule = swapBox_->isChecked();
+    s.hintCheck = hintCheckBox_->isChecked();
+    s.engineThreads = threadBox_->value();
+    s.engineHashMb = hashBox_->value();
+    s.ponder = ponderBox_->isChecked();
     s.openingIndex = openingBox_->currentData().toInt();
     s.humanMoveLimitMs = humanLimitBox_->value() * 1000;
     return s;
@@ -186,5 +211,10 @@ void SetupDialog::persist()
     settings.setValue(QStringLiteral("game/openingIndex"), s.openingIndex);
     settings.setValue(QStringLiteral("game/humanMoveLimitMs"), s.humanMoveLimitMs);
     settings.setValue(QStringLiteral("game/analysisEnabled"), s.analysisEnabled);
+    settings.setValue(QStringLiteral("game/swapRule"), s.swapRule);
+    settings.setValue(QStringLiteral("game/hintCheck"), s.hintCheck);
+    settings.setValue(QStringLiteral("game/engineThreads"), s.engineThreads);
+    settings.setValue(QStringLiteral("game/engineHashMb"), s.engineHashMb);
+    settings.setValue(QStringLiteral("game/ponder"), s.ponder);
 }
 

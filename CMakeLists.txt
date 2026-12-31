@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(GomokuTrainer VERSION 1.3.1 LANGUAGES CXX)
+project(GomokuTrainer VERSION 1.3.2 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -55,6 +55,7 @@ qt_add_resources(GomokuTrainer "app_resources"
     FILES
         src/icons/app.ico
         src/icons/app.png
+        src/translations/gomoku_en.qm
 )
 
 if(WIN32)

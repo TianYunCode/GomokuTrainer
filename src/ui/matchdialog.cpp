@@ -1,6 +1,7 @@
 #include "ui/matchdialog.h"
 
 #include <QComboBox>
+#include <QCheckBox>
 #include <QDateTime>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -56,6 +57,8 @@ MatchDialog::MatchDialog(QWidget *parent)
     ruleBox_->addItem(tr("连珠（有禁手）"), static_cast<int>(RuleSet::Renju));
     ruleBox_->addItem(tr("自由规则（无禁手）"), static_cast<int>(RuleSet::FreeStyle));
     opts->addWidget(ruleBox_);
+    roundRobinBox_ = new QCheckBox(tr("循环赛（全部内置引擎两两对战）"), this);
+    opts->addWidget(roundRobinBox_);
     startBtn_ = new QPushButton(tr("开始"), this);
     stopBtn_ = new QPushButton(tr("停止"), this);
     stopBtn_->setEnabled(false);
@@ -116,6 +119,43 @@ void MatchDialog::startMatch()
     rule_ = static_cast<RuleSet>(ruleBox_->currentData().toInt());
     timeoutMs_ = timeoutBox_->value();
     totalGames_ = gamesBox_->value();
+    schedule_.clear();
+    if (roundRobinBox_->isChecked()) {
+        const QVector<EngineEntry> all = EngineRegistry::scan(EngineRegistry::defaultEngineDir());
+        if (all.size() < 2) {
+            progress_->setText(tr("循环赛至少需要 2 个内置引擎。"));
+            return;
+        }
+        const int perPair = totalGames_;
+        for (int i = 0; i < all.size(); ++i) {
+            for (int j = i + 1; j < all.size(); ++j) {
+                for (int g = 0; g < perPair; ++g) {
+                    MatchGame mg;
+                    mg.aIsBlack = (g % 2 == 0);
+                    mg.nameA = all[i].name;
+                    mg.nameB = all[j].name;
+                    mg.blackExe = mg.aIsBlack ? all[i].exePath : all[j].exePath;
+                    mg.whiteExe = mg.aIsBlack ? all[j].exePath : all[i].exePath;
+                    mg.blackName = mg.aIsBlack ? all[i].name : all[j].name;
+                    mg.whiteName = mg.aIsBlack ? all[j].name : all[i].name;
+                    schedule_.append(mg);
+                }
+            }
+        }
+        totalGames_ = schedule_.size();
+    } else {
+        for (int g = 0; g < totalGames_; ++g) {
+            MatchGame mg;
+            mg.aIsBlack = (g % 2 == 0);
+            mg.nameA = nameA_;
+            mg.nameB = nameB_;
+            mg.blackExe = mg.aIsBlack ? exeA_ : exeB_;
+            mg.whiteExe = mg.aIsBlack ? exeB_ : exeA_;
+            mg.blackName = mg.aIsBlack ? nameA_ : nameB_;
+            mg.whiteName = mg.aIsBlack ? nameB_ : nameA_;
+            schedule_.append(mg);
+        }
+    }
     currentGame_ = 0;
     aWins_ = bWins_ = draws_ = 0;
     table_->setRowCount(0);
@@ -143,8 +183,11 @@ void MatchDialog::startGame()
         running_ = false;
         startBtn_->setEnabled(true);
         stopBtn_->setEnabled(false);
-        progress_->setText(tr("完成 %1 局：A %2 胜，B %3 胜，和 %4")
-                               .arg(totalGames_).arg(aWins_).arg(bWins_).arg(draws_));
+        if (roundRobinBox_->isChecked())
+            progress_->setText(tr("循环赛完成 %1 局（含和棋 %2）。").arg(totalGames_).arg(draws_));
+        else
+            progress_->setText(tr("完成 %1 局：A %2 胜，B %3 胜，和 %4")
+                                   .arg(totalGames_).arg(aWins_).arg(bWins_).arg(draws_));
         emit matchFinished();
         return;
     }
@@ -153,11 +196,11 @@ void MatchDialog::startGame()
     expectingWhite_ = false;
     gameStartMs_ = QDateTime::currentMSecsSinceEpoch();
 
-    const bool aIsBlack = (currentGame_ % 2 == 0);
-    const QString blackExe = aIsBlack ? exeA_ : exeB_;
-    const QString whiteExe = aIsBlack ? exeB_ : exeA_;
-    const QString blackName = aIsBlack ? nameA_ : nameB_;
-    const QString whiteName = aIsBlack ? nameB_ : nameA_;
+    const MatchGame &mg = schedule_.at(currentGame_);
+    const QString blackExe = mg.blackExe;
+    const QString whiteExe = mg.whiteExe;
+    const QString blackName = mg.blackName;
+    const QString whiteName = mg.whiteName;
 
     EngineOptions bo;
     bo.exePath = blackExe;
@@ -241,9 +284,10 @@ void MatchDialog::finishGame(Stone winner, const QString &reason)
     black_->abort();
     white_->abort();
 
-    const bool aIsBlack = (currentGame_ % 2 == 0);
-    const QString blackName = aIsBlack ? nameA_ : nameB_;
-    const QString whiteName = aIsBlack ? nameB_ : nameA_;
+    const MatchGame &mg = schedule_.at(currentGame_);
+    const bool aIsBlack = mg.aIsBlack;
+    const QString blackName = mg.blackName;
+    const QString whiteName = mg.whiteName;
     QString winName;
     if (winner == Stone::Black) {
         winName = blackName;

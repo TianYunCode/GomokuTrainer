@@ -2,10 +2,15 @@
 ; 结构参考 C:\Users\wangt\data\iss\ble-tool.iss
 
 #define MyAppName "五子棋训练器"
-#define MyAppVersion "1.3.1"
+#define MyAppVersion "1.3.2"
 #define MyAppPublisher "GomokuTrainer"
 #define MyAppExeName "GomokuTrainer.exe"
-#define MyAppSourceDir "C:\Users\wangt\Documents\Codex\2026-12-31\8\outputs\GomokuTrainer-win64"
+#ifndef MyAppSourceDir
+#define MyAppSourceDir "..\..\GomokuTrainer-win64"
+#endif
+#ifndef MyAppOutputDir
+#define MyAppOutputDir "..\..\GomokuTrainer-setup"
+#endif
 
 [Setup]
 ; NOTE: The value of AppId uniquely identifies this application. Do not use the same AppId value in installers for other applications.
@@ -23,9 +28,9 @@ ArchitecturesInstallIn64BitMode=x64compatible
 ; 默认按当前用户安装（免 UAC），安装界面可选择“为所有用户安装”
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
-OutputDir=C:\Users\wangt\Documents\Codex\2026-12-31\8\outputs\GomokuTrainer-setup
+OutputDir={#MyAppOutputDir}
 OutputBaseFilename=GomokuTrainer_Setup_{#MyAppVersion}
-SetupIconFile=C:\Users\wangt\Documents\Codex\2026-12-31\8\outputs\GomokuTrainer\src\icons\app.ico
+SetupIconFile=..\src\icons\app.ico
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern

@@ -8,6 +8,7 @@
 #include "core/engineregistry.h"
 
 class QComboBox;
+class QCheckBox;
 class QLabel;
 class QPushButton;
 class QSpinBox;
@@ -36,6 +37,11 @@ private slots:
     void onWhiteTimeout();
 
 private:
+    struct MatchGame {
+        QString blackExe, whiteExe, blackName, whiteName, nameA, nameB;
+        bool aIsBlack = true;
+    };
+
     void startGame();
     void finishGame(Stone winner, const QString &reason);
     void appendResult(const QString &black, const QString &white, const QString &winner,
@@ -44,6 +50,7 @@ private:
     QComboBox *engineA_ = nullptr;
     QComboBox *engineB_ = nullptr;
     QComboBox *ruleBox_ = nullptr;
+    QCheckBox *roundRobinBox_ = nullptr;
     QSpinBox *gamesBox_ = nullptr;
     QSpinBox *timeoutBox_ = nullptr;
     QPushButton *startBtn_ = nullptr;
@@ -69,6 +76,7 @@ private:
     RuleSet rule_ = RuleSet::Renju;
     int timeoutMs_ = 1000;
     qint64 gameStartMs_ = 0;
+    QVector<MatchGame> schedule_;
 };
 
 } // namespace gomoku

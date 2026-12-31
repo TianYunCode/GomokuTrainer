@@ -3,6 +3,7 @@ name: build
 on:
   push:
     branches: [ main ]
+    tags: [ 'v*' ]
   pull_request:
 
 jobs:
@@ -25,4 +26,32 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: |
           ctest --test-dir build --output-on-failure
+      - name: Deploy portable folder
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force deploy | Out-Null
+          Copy-Item build/GomokuTrainer.exe deploy/
+          Copy-Item -Recurse outputs/GomokuTrainer/AIEngine deploy/AIEngine
+          Copy-Item outputs/GomokuTrainer/README.md, outputs/GomokuTrainer/CHANGELOG.md, outputs/GomokuTrainer/LICENSE deploy/
+          & "$env:QT_ROOT_DIR\bin\windeployqt.exe" --release --no-translations deploy/GomokuTrainer.exe
+      - name: Build installer
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          $iscc = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Inno Setup 6\ISCC.exe'
+          & $iscc "outputs\GomokuTrainer\installer\GomokuTrainer.iss" "/DMyAppSourceDir=${{ github.workspace }}\deploy" "/DMyAppOutputDir=${{ github.workspace }}\dist"
+      - name: Zip portable
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: Compress-Archive -Path deploy\* -DestinationPath dist\GomokuTrainer-portable-win64.zip
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/GomokuTrainer_Setup_*.exe
+            dist/GomokuTrainer-portable-win64.zip
+          generate_release_notes: true
 

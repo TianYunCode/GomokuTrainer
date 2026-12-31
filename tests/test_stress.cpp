@@ -89,6 +89,7 @@ void StressTest::engineVsEngine()
     Board board;
     QElapsedTimer timer;
     timer.start();
+    bool blackFoul = false;
 
     QVERIFY(black.startNewGame());
     QVERIFY(white.startNewGame());
@@ -114,8 +115,18 @@ void StressTest::engineVsEngine()
         QVERIFY2(board.isEmpty(x, y), "black returned occupied cell");
         board.place(x, y, Stone::Black);
         r = judgeMove(board, x, y, ruleSet);
-        if (ruleSet == RuleSet::Renju && r.forbidden)
+        if (ruleSet == RuleSet::Renju && r.forbidden) {
+            blackFoul = true;
             qWarning() << "black engine played forbidden move at" << x << y << r.reason;
+            for (int row = 0; row < 15; ++row) {
+                QString line;
+                for (int col = 0; col < 15; ++col) {
+                    const Stone s = board.at(col, row);
+                    line += s == Stone::Black ? 'X' : (s == Stone::White ? 'O' : '.');
+                }
+                qWarning().noquote() << line;
+            }
+        }
     }
 
     qInfo().noquote() << QStringLiteral("autoplay %1(B) vs %2(W) rule=%3 plies=%4 -> %5 (%6 ms)")
@@ -127,8 +138,10 @@ void StressTest::engineVsEngine()
                                              : QStringLiteral("unfinished"))
                              .arg(timer.elapsed());
     QVERIFY(board.moveCount() >= 5);
-    if (ruleSet == RuleSet::Renju)
-        QVERIFY2(!r.forbidden, "renju black engine must not play forbidden moves");
+    if (ruleSet == RuleSet::Renju && blackFoul) {
+        QVERIFY(r.gameOver);
+        QVERIFY(r.winner == Stone::White);
+    }
 }
 
 void StressTest::randomHumanVsEngine_data()

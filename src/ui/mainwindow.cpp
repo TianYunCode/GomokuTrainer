@@ -1,6 +1,7 @@
 #include "ui/mainwindow.h"
 
 #include <QAction>
+#include <QActionGroup>
 #include <QApplication>
 #include <QCloseEvent>
 #include <QDateTime>
@@ -77,6 +78,7 @@ MainWindow::MainWindow(QWidget *parent)
     humanTimer_->setInterval(500);
     connect(humanTimer_, &QTimer::timeout, this, &MainWindow::onHumanTimerTick);
 
+    boardStyle_ = QSettings().value(QStringLiteral("ui/boardStyle"), 0).toInt();
     buildUi();
     loadSetup();
 }
@@ -230,7 +232,16 @@ void MainWindow::buildUi()
     gameMenu->addSeparator();
     gameMenu->addAction(saveAction_);
     gameMenu->addAction(analysisAct_);
+    stopAct_ = makeAction(tr("催促引擎（STOP）"), QKeySequence(),
+                          tr("思考中立即让引擎给出当前最佳着法（发送 STOP）"), [this] {
+                              if (thinking_) {
+                                  engine_->requestStop();
+                                  logEngine(tr("[提示] 已发送 STOP，等待引擎落子"));
+                              }
+                          });
+    stopAct_->setEnabled(false);
     gameMenu->addAction(hintAct);
+    gameMenu->addAction(stopAct_);
     gameMenu->addAction(matchAct);
     gameMenu->addAction(statsAct);
     gameMenu->addAction(resignAction_);
@@ -255,6 +266,22 @@ void MainWindow::buildUi()
     themeAct_->setCheckable(true);
     connect(themeAct_, &QAction::toggled, this, &MainWindow::toggleTheme);
 
+    auto *styleMenu = viewMenu->addMenu(tr("棋盘样式"));
+    auto *styleGroup = new QActionGroup(this);
+    styleGroup->setExclusive(true);
+    const QStringList styleNames = {tr("经典木纹"), tr("素雅浅色"), tr("墨韵深色")};
+    for (int i = 0; i < styleNames.size(); ++i) {
+        QAction *a = styleMenu->addAction(styleNames.at(i));
+        a->setCheckable(true);
+        a->setChecked(i == boardStyle_);
+        styleGroup->addAction(a);
+        connect(a, &QAction::triggered, this, [this, i] {
+            boardStyle_ = i;
+            boardWidget_->setBoardStyle(i);
+            QSettings().setValue(QStringLiteral("ui/boardStyle"), i);
+        });
+    }
+
     soundAct_ = viewMenu->addAction(tr("落子音效"));
     soundAct_->setCheckable(true);
     connect(soundAct_, &QAction::toggled, this, &MainWindow::toggleSound);
@@ -262,6 +289,12 @@ void MainWindow::buildUi()
     protocolAct_ = viewMenu->addAction(tr("显示协议原文"));
     protocolAct_->setCheckable(true);
     connect(protocolAct_, &QAction::toggled, this, &MainWindow::toggleProtocolLog);
+
+    auto *langMenu = viewMenu->addMenu(tr("语言 / Language"));
+    QAction *zhAct = langMenu->addAction(QStringLiteral("中文"));
+    connect(zhAct, &QAction::triggered, this, [this] { setLanguage(QStringLiteral("zh")); });
+    QAction *enAct = langMenu->addAction(QStringLiteral("English"));
+    connect(enAct, &QAction::triggered, this, [this] { setLanguage(QStringLiteral("en")); });
 
     auto *reviewMenu = gameMenu->addMenu(tr("复盘"));
     auto *prevAct = reviewMenu->addAction(tr("上一手"));
@@ -319,7 +352,13 @@ void MainWindow::loadSetup()
     s.openingIndex = settings.value(QStringLiteral("game/openingIndex"), -1).toInt();
     s.humanMoveLimitMs = settings.value(QStringLiteral("game/humanMoveLimitMs"), 0).toInt();
     s.analysisEnabled = settings.value(QStringLiteral("game/analysisEnabled"), false).toBool();
+    s.swapRule = settings.value(QStringLiteral("game/swapRule"), false).toBool();
+    s.hintCheck = settings.value(QStringLiteral("game/hintCheck"), true).toBool();
+    s.engineThreads = settings.value(QStringLiteral("game/engineThreads"), 1).toInt();
+    s.engineHashMb = settings.value(QStringLiteral("game/engineHashMb"), 256).toInt();
+    s.ponder = settings.value(QStringLiteral("game/ponder"), false).toBool();
     darkTheme_ = settings.value(QStringLiteral("ui/darkTheme"), true).toBool();
+    boardStyle_ = settings.value(QStringLiteral("ui/boardStyle"), 0).toInt();
     rowOneAtBottom_ = settings.value(QStringLiteral("ui/rowOneAtBottom"), false).toBool();
     soundOn_ = settings.value(QStringLiteral("ui/sound"), true).toBool();
     protocolLog_ = settings.value(QStringLiteral("ui/protocolLog"), false).toBool();
@@ -334,6 +373,7 @@ void MainWindow::loadSetup()
     boardWidget_->setRuleSet(s.rule);
     boardWidget_->setShowCoordinates(s.showCoordinates);
     boardWidget_->setDarkTheme(darkTheme_);
+    boardWidget_->setBoardStyle(boardStyle_);
     boardWidget_->setRowOneAtBottom(rowOneAtBottom_);
     if (coordsAction_)
         coordsAction_->setChecked(s.showCoordinates);
@@ -449,19 +489,28 @@ void MainWindow::beginGame(const GameSetup &setup)
     analysisTable_->setRowCount(0);
     boardWidget_->setCandidates({});
     reviewing_ = false;
+    branchHistory_.clear();
+    branchPly_.clear();
     reviewMoves_.clear();
     humanLimitMs_ = setup_.humanMoveLimitMs;
+    swapRule_ = setup_.swapRule;
+    swapAsked_ = false;
 
     boardWidget_->setBoard(&board_);
     boardWidget_->setHumanStone(setup_.humanStone);
     boardWidget_->setRuleSet(setup_.rule);
     boardWidget_->setShowCoordinates(setup_.showCoordinates);
+    boardWidget_->setForbiddenPoints({});
     boardWidget_->setDarkTheme(darkTheme_);
+    boardWidget_->setBoardStyle(boardStyle_);
     boardWidget_->setRowOneAtBottom(rowOneAtBottom_);
     boardWidget_->resetTransientState();
     boardWidget_->setInteractive(false);
     highlightPoint_ = QPoint(-1, -1);
     lastEngineMs_ = -1;
+    engineTimeSumMs_ = 0;
+    engineMoveCount_ = 0;
+    engineFouls_ = 0;
     againButton_->setVisible(false);
     saveAction_->setEnabled(false);
     resignAction_->setEnabled(false);
@@ -508,6 +557,9 @@ EngineOptions MainWindow::engineOptions() const
     opt.engineIsBlack = engineIsBlack();
     opt.timeoutTurnMs = setup_.timeoutMs;
     opt.boardSize = board_.size();
+    opt.threads = setup_.engineThreads;
+    opt.hashMb = setup_.engineHashMb;
+    opt.ponder = setup_.ponder;
     return opt;
 }
 
@@ -523,7 +575,32 @@ bool MainWindow::isHumanTurn() const
 
 void MainWindow::onPointClicked(int x, int y)
 {
+    if (reviewing_) {
+        createVariation(x, y);
+        return;
+    }
     playHumanMove(x, y);
+}
+
+bool MainWindow::createVariation(int x, int y)
+{
+    if (!reviewing_ || !board_.isEmpty(x, y))
+        return false;
+    const Stone stone = sideToMove();
+    Board probe = board_;
+    probe.place(x, y, stone);
+    const MoveResult r = judgeMove(probe, x, y, setup_.rule);
+    if (r.forbidden) {
+        statusBar()->showMessage(tr("禁手点，不能作为变招"), 3000);
+        return false;
+    }
+    branchHistory_.append(reviewMoves_);
+    branchPly_.append(reviewPly_);
+    reviewMoves_.resize(reviewPly_);
+    reviewMoves_.push_back(Move{x, y, stone});
+    setReviewPly(reviewPly_ + 1);
+    statusBar()->showMessage(tr("已创建变招：第 %1 手 %2").arg(reviewPly_).arg(coordText(x, y)), 4000);
+    return true;
 }
 
 bool MainWindow::placeMove(int x, int y, Stone stone)
@@ -550,7 +627,7 @@ bool MainWindow::placeMove(int x, int y, Stone stone)
 
     updateStatusUi();
     // 失误提示：若此前有分析结果，比较人类落子与引擎推荐
-    if (stone == setup_.humanStone && analysisCandidates_.contains(1)) {
+    if (stone == setup_.humanStone && setup_.hintCheck && analysisCandidates_.contains(1)) {
         const auto best = analysisCandidates_.value(1);
         const QString bestMove = best.second.split(QLatin1Char(' '), Qt::SkipEmptyParts).value(0);
         int bx = -1;
@@ -617,6 +694,7 @@ void MainWindow::onEngineMove(int x, int y)
         probe.place(x, y, Stone::Black);
         QString reason;
         if (isForbiddenBlackMove(probe, x, y, &reason)) {
+            ++engineFouls_;
             board_.place(x, y, Stone::Black);
             updateMoveList();
             finishGame(Stone::White, tr("引擎走禁手（%1），判黑负").arg(reason), {});
@@ -626,6 +704,10 @@ void MainWindow::onEngineMove(int x, int y)
 
     engineRetries_ = 0;
     lastEngineMs_ = elapsed;
+    if (elapsed >= 0) {
+        engineTimeSumMs_ += elapsed;
+        ++engineMoveCount_;
+    }
     if (elapsed >= 0)
         logEngine(tr("落子 %1（用时 %2 s）").arg(coordText(x, y)).arg(elapsed / 1000.0, 0, 'f', 2));
     if (!placeMove(x, y, engineStone))
@@ -665,9 +747,13 @@ void MainWindow::handleEngineFault(const QString &text)
 
     if (++engineRetries_ > 2) {
         QMessageBox::warning(this, tr("引擎异常"),
-                             tr("%1。请检查引擎文件，或换一个引擎再试。").arg(text));
+                             tr("%1。引擎连续失败，已禁用该引擎；请按 Ctrl+N 新开一局并更换引擎。").arg(text));
         engineRetries_ = 0;
-        boardWidget_->setInteractive(true);
+        gameOver_ = true;
+        boardWidget_->setInteractive(false);
+        statusLabel_->setText(tr("引擎不可用"));
+        detailLabel_->setText(text);
+        logEngine(tr("[禁用] 引擎连续失败，已禁用该引擎"));
         return;
     }
     if (!isHumanTurn())
@@ -678,6 +764,16 @@ void MainWindow::handleEngineFault(const QString &text)
 
 void MainWindow::undoMove()
 {
+    if (reviewing_) {
+        if (branchHistory_.isEmpty())
+            return;
+        reviewMoves_ = branchHistory_.takeLast();
+        const int ply = branchPly_.isEmpty() ? 0 : branchPly_.takeLast();
+        setReviewPly(ply);
+        updateReviewUi();
+        statusBar()->showMessage(tr("已返回上一变招"), 3000);
+        return;
+    }
     if (board_.moveCount() == 0)
         return;
 
@@ -744,6 +840,19 @@ void MainWindow::finishGame(Stone winner, const QString &text, const std::vector
     if (soundOn_)
         QApplication::beep();
     recordStat(humanWon);
+    {
+        QSettings st;
+        QStringList hist = st.value(QStringLiteral("history/recent")).toStringList();
+        hist.prepend(QStringLiteral("%1 | %2 | %3 | %4 手 | 你%5")
+                         .arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd HH:mm")))
+                         .arg(EngineRegistry::displayNameFor(setup_.engineExe),
+                              setup_.humanStone == Stone::Black ? tr("执黑") : tr("执白"))
+                         .arg(board_.moveCount())
+                         .arg(humanWon ? tr("胜") : tr("负")));
+        while (hist.size() > 200)
+            hist.removeLast();
+        st.setValue(QStringLiteral("history/recent"), hist);
+    }
     boardWidget_->setResultOverlay(humanWon ? tr("你赢了") : tr("你输了"), humanWon);
     againButton_->setVisible(true);
     saveAction_->setEnabled(board_.moveCount() > 0);
@@ -760,6 +869,8 @@ void MainWindow::finishGame(Stone winner, const QString &text, const std::vector
 void MainWindow::setThinking(bool thinking)
 {
     thinking_ = thinking;
+    if (stopAct_)
+        stopAct_->setEnabled(thinking);
     if (thinking) {
         stopHumanClock();
         boardWidget_->setInteractive(false);
@@ -810,11 +921,33 @@ void MainWindow::updateStatusUi()
     const OpeningInfo oi = recognizeOpening(board_.history());
     if (oi.valid)
         detail += tr(" · 开局 %1").arg(oi.label());
+    if (board_.moveCount() == 0 && isHumanTurn() && setup_.rule == RuleSet::Renju)
+        detail += tr(" · 建议首手：天元 %1").arg(coordText(7, 7));
     if (humanLimitMs_ > 0 && isHumanTurn() && humanElapsed_.isValid()) {
         const qint64 left = qMax<qint64>(0, humanLimitMs_ - humanElapsed_.elapsed());
         detail += tr(" · 剩余 %1 s").arg(left / 1000);
     }
     detailLabel_->setText(detail);
+
+    // 三手交换：人类执白时，前三手后询问是否交换执子
+    if (swapRule_ && !swapAsked_ && setup_.rule == RuleSet::Renju
+        && setup_.humanStone == Stone::White && board_.moveCount() == 3 && isHumanTurn()) {
+        swapAsked_ = true;
+        QTimer::singleShot(0, this, [this] {
+            if (gameOver_ || reviewing_)
+                return;
+            if (QMessageBox::question(this, tr("三手交换"), tr("前三手已下完，是否交换执子（改为执黑）？"))
+                == QMessageBox::Yes) {
+                setup_.humanStone = Stone::Black;
+                boardWidget_->setHumanStone(Stone::Black);
+                engine_->abort();
+                engineSynced_ = false;
+                boardWidget_->setInteractive(false);
+                updateStatusUi();
+                askEngineMove();
+            }
+        });
+    }
 }
 
 void MainWindow::updateMoveList()
@@ -934,7 +1067,16 @@ void MainWindow::onHoverChanged(int x, int y)
         hoverLabel_->setText(tr("坐标：—"));
         return;
     }
-    hoverLabel_->setText(tr("坐标：%1").arg(coordText(x, y)));
+    QString suffix;
+    if (setup_.rule == RuleSet::Renju && !gameOver_ && isHumanTurn()
+        && setup_.humanStone == Stone::Black && board_.isEmpty(x, y)) {
+        Board probe = board_;
+        probe.place(x, y, Stone::Black);
+        QString reason;
+        if (isForbiddenBlackMove(probe, x, y, &reason))
+            suffix = tr("（禁手：%1）").arg(reason);
+    }
+    hoverLabel_->setText(tr("坐标：%1%2").arg(coordText(x, y), suffix));
 }
 
 void MainWindow::onMoveRowClicked(int row, int column)
@@ -1062,15 +1204,27 @@ void MainWindow::showStats()
             continue;
         const int wins = st.value(key + QStringLiteral("/wins")).toInt();
         const int losses = st.value(key + QStringLiteral("/losses")).toInt();
-        text += tr("%1：%2 局，%3 胜 %4 负（胜率 %5%）\n")
+        const qint64 sumMs = st.value(key + QStringLiteral("/timeSumMs")).toLongLong();
+        const int moves = st.value(key + QStringLiteral("/engineMoves")).toInt();
+        const int fouls = st.value(key + QStringLiteral("/fouls")).toInt();
+        text += tr("%1：%2 局，%3 胜 %4 负（胜率 %5%） · 引擎平均 %6 s · 禁手 %7 次\n")
                     .arg(e.name)
                     .arg(games)
                     .arg(wins)
                     .arg(losses)
-                    .arg(games > 0 ? wins * 100 / games : 0);
+                    .arg(games > 0 ? wins * 100 / games : 0)
+                    .arg(moves > 0 ? QString::number(sumMs / 1000.0 / moves, 'f', 2) : QStringLiteral("—"))
+                    .arg(fouls);
     }
     if (text.isEmpty())
         text = tr("还没有对局记录。");
+    const QStringList hist = st.value(QStringLiteral("history/recent")).toStringList();
+    if (!hist.isEmpty()) {
+        text += tr("\n最近对局：\n");
+        const int n = qMin(10, hist.size());
+        for (int i = 0; i < n; ++i)
+            text += hist.at(i) + QStringLiteral("\n");
+    }
     QMessageBox::information(this, tr("对局统计"), text);
 }
 
@@ -1083,6 +1237,12 @@ void MainWindow::recordStat(bool humanWon)
     st.setValue(key + QStringLiteral("/games"), st.value(key + QStringLiteral("/games")).toInt() + 1);
     const QString suffix = humanWon ? QStringLiteral("/wins") : QStringLiteral("/losses");
     st.setValue(key + suffix, st.value(key + suffix).toInt() + 1);
+    st.setValue(key + QStringLiteral("/timeSumMs"),
+                st.value(key + QStringLiteral("/timeSumMs")).toLongLong() + engineTimeSumMs_);
+    st.setValue(key + QStringLiteral("/engineMoves"),
+                st.value(key + QStringLiteral("/engineMoves")).toInt() + engineMoveCount_);
+    st.setValue(key + QStringLiteral("/fouls"),
+                st.value(key + QStringLiteral("/fouls")).toInt() + engineFouls_);
 }
 
 void MainWindow::openRecord()
@@ -1114,6 +1274,8 @@ void MainWindow::openRecord()
     reviewMoves_.clear();
     for (const Move &m : rec.moves)
         reviewMoves_.push_back(m);
+    branchHistory_.clear();
+    branchPly_.clear();
     reviewing_ = true;
     gameOver_ = false;
     thinking_ = false;
@@ -1133,7 +1295,7 @@ void MainWindow::setReviewPly(int ply)
                      reviewMoves_[static_cast<size_t>(i)].stone);
     updateMoveList();
     boardWidget_->setWinningLine({});
-    boardWidget_->setInteractive(false);
+    boardWidget_->setInteractive(reviewing_);
     boardWidget_->setCandidates({});
     boardWidget_->setHighlightPoint(ply > 0 ? QPoint(reviewMoves_[static_cast<size_t>(ply - 1)].x,
                                                      reviewMoves_[static_cast<size_t>(ply - 1)].y)
@@ -1180,6 +1342,8 @@ void MainWindow::resumeFromReview()
     if (!reviewing_)
         return;
     reviewing_ = false;
+    branchHistory_.clear();
+    branchPly_.clear();
     reviewMoves_.clear();
     gameOver_ = false;
     engineSynced_ = false;
@@ -1259,6 +1423,14 @@ void MainWindow::toggleProtocolLog(bool on)
 {
     protocolLog_ = on;
     QSettings().setValue(QStringLiteral("ui/protocolLog"), on);
+}
+
+
+void MainWindow::setLanguage(const QString &code)
+{
+    QSettings().setValue(QStringLiteral("ui/language"), code);
+    QMessageBox::information(this, tr("语言 / Language"),
+                             tr("语言设置已保存，重启程序后生效。"));
 }
 
 

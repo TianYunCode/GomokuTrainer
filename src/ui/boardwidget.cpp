@@ -93,6 +93,12 @@ void BoardWidget::setResultOverlay(const QString &text, bool positive)
     update();
 }
 
+void BoardWidget::setBoardStyle(int style)
+{
+    boardStyle_ = style;
+    update();
+}
+
 void BoardWidget::setCandidates(const std::vector<Candidate> &candidates)
 {
     candidates_ = candidates;
@@ -188,18 +194,29 @@ void BoardWidget::paintEvent(QPaintEvent *)
     const qreal step = gridStep();
     const int n = board_->size();
 
-    // 棋盘底色
+    // 棋盘底色（按样式：0=木纹 1=素雅浅色 2=墨韵深色）
+    QColor cTop(0xf0, 0xdb, 0xac), cMid(0xe8, 0xcb, 0x92), cBot(0xdd, 0xbf, 0x83);
+    QColor cGrid(0x6f, 0x55, 0x2f), cStar(0x5f, 0x46, 0x24);
+    if (boardStyle_ == 1) {
+        cTop = QColor(0xfb, 0xfa, 0xf6); cMid = QColor(0xf3, 0xf1, 0xea); cBot = QColor(0xe9, 0xe6, 0xdc);
+        cGrid = QColor(0x3a, 0x3a, 0x3a); cStar = QColor(0x22, 0x22, 0x22);
+    } else if (boardStyle_ == 2) {
+        cTop = QColor(0x3c, 0x40, 0x47); cMid = QColor(0x2f, 0x32, 0x38); cBot = QColor(0x25, 0x27, 0x2c);
+        cGrid = QColor(0xb8, 0xbe, 0xc8); cStar = QColor(0xc9, 0xce, 0xd6);
+    }
     QLinearGradient wood(area.topLeft(), area.bottomRight());
-    wood.setColorAt(0.0, QColor(0xf0, 0xdb, 0xac));
-    wood.setColorAt(0.5, QColor(0xe8, 0xcb, 0x92));
-    wood.setColorAt(1.0, QColor(0xdd, 0xbf, 0x83));
+    wood.setColorAt(0.0, cTop);
+    wood.setColorAt(0.5, cMid);
+    wood.setColorAt(1.0, cBot);
     p.setPen(Qt::NoPen);
     p.setBrush(wood);
     p.drawRoundedRect(area.adjusted(-step * 0.22, -step * 0.22, step * 0.22, step * 0.22),
                       step * 0.18, step * 0.18);
 
     // 网格
-    QPen gridPen(QColor(0x6f, 0x55, 0x2f, 210));
+    QColor gridCol = cGrid;
+    gridCol.setAlpha(210);
+    QPen gridPen(gridCol);
     gridPen.setWidthF(qMax(1.0, step * 0.022));
     p.setPen(gridPen);
     for (int i = 0; i < n; ++i) {
@@ -208,7 +225,9 @@ void BoardWidget::paintEvent(QPaintEvent *)
         const qreal l = area.left() + step * (i + 0.5);
         p.drawLine(QPointF(l, area.top() + step * 0.5), QPointF(l, area.bottom() - step * 0.5));
     }
-    QPen borderPen(QColor(0x6f, 0x55, 0x2f, 235));
+    QColor borderCol = cGrid;
+    borderCol.setAlpha(235);
+    QPen borderPen(borderCol);
     borderPen.setWidthF(qMax(1.4, step * 0.05));
     p.setPen(borderPen);
     p.setBrush(Qt::NoBrush);
@@ -223,7 +242,7 @@ void BoardWidget::paintEvent(QPaintEvent *)
 
     // 星位
     p.setPen(Qt::NoPen);
-    p.setBrush(QColor(0x5f, 0x46, 0x24));
+    p.setBrush(cStar);
     for (const auto &sp : kStarPoints) {
         if (sp[0] >= n || sp[1] >= n)
             continue;

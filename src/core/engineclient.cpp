@@ -1,10 +1,49 @@
 #include "core/engineclient.h"
 
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QRegularExpression>
 
 namespace gomoku {
+
+namespace {
+
+// 将界面里的线程数 / 哈希内存写入 Rapfi 的 config.toml（就地修改两个键，保留其余内容）。
+void applyRapfiConfig(const QString &dirPath, int threads, int hashMb)
+{
+    const QString path = QDir(dirPath).filePath(QStringLiteral("config.toml"));
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+        return;
+    const QStringList lines = QString::fromUtf8(file.readAll()).split(QLatin1Char('\n'));
+    file.close();
+
+    QStringList out;
+    bool changed = false;
+    for (const QString &raw : lines) {
+        QString line = raw;
+        const QString trimmed = line.trimmed();
+        if (trimmed.startsWith(QStringLiteral("default_thread_num"))
+            && trimmed.contains(QLatin1Char('='))) {
+            line = QStringLiteral("default_thread_num = %1").arg(qMax(1, threads));
+            changed = true;
+        } else if (trimmed.startsWith(QStringLiteral("default_tt_size_kb"))
+                   && trimmed.contains(QLatin1Char('='))) {
+            line = QStringLiteral("default_tt_size_kb = %1").arg(qMax(1, hashMb) * 1024);
+            changed = true;
+        }
+        out << line;
+    }
+    if (!changed)
+        return;
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate))
+        return;
+    file.write(out.join(QLatin1Char('\n')).toUtf8());
+    file.close();
+}
+
+} // namespace
 
 EngineKind EngineClient::kindFor(const QString &exePath)
 {
@@ -79,6 +118,11 @@ void EngineClient::abort()
 
 bool EngineClient::startNewGame()
 {
+    return startNewGame(true);
+}
+
+bool EngineClient::startNewGame(bool requestMove)
+{
     killProcess();
     about_.clear();
     capabilities_.clear();
@@ -92,6 +136,8 @@ bool EngineClient::startNewGame()
         emit failed(tr("引擎不存在：%1").arg(opt_.exePath));
         return false;
     }
+    if (kindFor(fi.absoluteFilePath()) == EngineKind::Rapfi)
+        applyRapfiConfig(fi.absolutePath(), opt_.threads, opt_.hashMb);
 
     proc_ = new ChildProcess(this);
     connect(proc_, &ChildProcess::dataReady, this, &EngineClient::onDataReady);
@@ -108,7 +154,7 @@ bool EngineClient::startNewGame()
     send(QStringLiteral("START %1").arg(opt_.boardSize));
     send(QStringLiteral("INFO timeout_turn %1").arg(opt_.timeoutTurnMs));
     send(QStringLiteral("INFO timeout_match %1").arg(opt_.timeoutMatchMs));
-    send(QStringLiteral("INFO max_memory 268435456"));
+    send(QStringLiteral("INFO max_memory %1").arg(qint64(qMax(1, opt_.hashMb)) * 1024 * 1024));
     send(QStringLiteral("INFO game_type 1"));
     if (opt_.timeLeftMs >= 0)
         send(QStringLiteral("INFO time_left %1").arg(opt_.timeLeftMs));
@@ -122,10 +168,12 @@ bool EngineClient::startNewGame()
     const EngineKind kind = kindFor(opt_.exePath);
     if (kind == EngineKind::Rapfi || kind == EngineKind::Yixin)
         send(QStringLiteral("YXSHOWINFO"));
+    if (kind == EngineKind::Rapfi && opt_.ponder)
+        send(QStringLiteral("INFO PONDERING 1"));
 
     emit started();
 
-    if (opt_.engineIsBlack)
+    if (opt_.engineIsBlack && requestMove)
         requestFirstMove();
     return true;
 }
@@ -133,16 +181,13 @@ bool EngineClient::startNewGame()
 bool EngineClient::syncPosition(const Board &board)
 {
     killProcess();
-
-    if (!startNewGame())
+    if (!startNewGame(false))
         return false;
-
     send(QStringLiteral("BOARD"));
     const Stone myColor = opt_.engineIsBlack ? Stone::Black : Stone::White;
     for (const Move &m : board.history())
         send(QString("%1,%2,%3").arg(m.x).arg(m.y).arg(m.stone == myColor ? 1 : 2));
     send(QStringLiteral("DONE"));
-
     armWatchdog(true);
     emit thinking();
     return true;

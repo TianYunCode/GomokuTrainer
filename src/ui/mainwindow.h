@@ -4,6 +4,7 @@
 #include <QElapsedTimer>
 #include <QPoint>
 #include <QMap>
+#include <QStringList>
 #include <QVector>
 
 #include <vector>
@@ -36,6 +37,7 @@ public:
     // 供脚本 / 自动化测试直接开一局（不弹设置框）
     void startGame(const GameSetup &setup);
     bool playHumanMove(int x, int y);
+    bool createVariation(int x, int y);
     void undoLastMove() { undoMove(); }
     void resignNow() { resignGame(); }
     void restartNow() { restartCurrent(); }
@@ -79,6 +81,7 @@ private slots:
     void toggleTheme(bool on);
     void toggleSound(bool on);
     void toggleProtocolLog(bool on);
+    void setLanguage(const QString &code);
     void onHumanTimerTick();
     void openMatch();
 
@@ -136,6 +139,9 @@ private:
     QAction *coordsAction_ = nullptr;
     QPoint highlightPoint_{-1, -1};
     qint64 lastEngineMs_ = -1;
+    qint64 engineTimeSumMs_ = 0;
+    int engineMoveCount_ = 0;
+    int engineFouls_ = 0;
     // 分析
     QMap<int, QPair<int, QString>> analysisCandidates_;
     bool analysisActive_ = false;
@@ -143,20 +149,26 @@ private:
     bool reviewing_ = false;
     int reviewPly_ = 0;
     QVector<Move> reviewMoves_;
+    QVector<QVector<Move>> branchHistory_;
+    QVector<int> branchPly_;
     // 人类限时
     QTimer *humanTimer_ = nullptr;
     QElapsedTimer humanElapsed_;
     int humanLimitMs_ = 0;
     // 视图选项
     bool darkTheme_ = true;
+    int boardStyle_ = 0;
     bool rowOneAtBottom_ = false;
     bool soundOn_ = true;
     bool protocolLog_ = false;
+    bool swapRule_ = false;
+    bool swapAsked_ = false;
     QAction *rowBottomAct_ = nullptr;
     QAction *themeAct_ = nullptr;
     QAction *soundAct_ = nullptr;
     QAction *protocolAct_ = nullptr;
     QAction *analysisAct_ = nullptr;
+    QAction *stopAct_ = nullptr;
 };
 
 } // namespace gomoku
