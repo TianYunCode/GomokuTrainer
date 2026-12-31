@@ -1,0 +1,268 @@
+name: Rapfi
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: linux-x64,     os: ubuntu-22.04,     arch: x64}
+          - {name: linux-arm64,   os: ubuntu-22.04-arm, arch: arm64}
+          - {name: windows-x64,   os: windows-latest,   arch: x64}
+          - {name: macos,         os: macos-15,         arch: arm64}
+          - {name: linux-gcc-avx2, os: ubuntu-22.04}
+    defaults:
+      run:
+        working-directory: Rapfi
+        shell: ${{ matrix.os == 'windows-latest' && 'msys2 {0}' || 'bash' }}
+    env:
+      ARCH: ${{ matrix.arch }}
+      ENGINE: pbrain-rapfi${{ matrix.os == 'windows-latest' && '.exe' || '' }}
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Get pinned bench weights and reference
+        shell: bash
+        run: |
+          set -euo pipefail
+          git -C .. submodule update --init --depth 1 Networks
+          # A release can also carry a separate Classical bench line.
+          tag='^(NNUE[[:space:]]+)?[Bb]ench[[:space:]]*'
+          mac='\([Mm]ac[Oo][Ss]\)[[:space:]]*'
+          hash='([a-f0-9]{8})'
+          marker=$tag
+          if [[ $RUNNER_OS == macOS ]]; then marker="$tag($mac)?"; fi
+          msg=$(git log -1 -E --grep="$marker$hash" --format=%B HEAD)
+          first_hash() { sed -En "s/$tag$1$hash.*/\\2/p" <<< "$msg" | sed -n '1p'; }
+          expected=$(first_hash '')
+          # A macOS override applies only within the latest matching commit.
+          if [[ $RUNNER_OS == macOS ]]; then
+            override=$(first_hash "$mac")
+            expected=${override:-$expected}
+          fi
+          [[ -n $expected ]] || { echo 'Missing reference bench signature'; exit 1; }
+          echo "Reference bench: $expected"
+          echo "REFERENCE=$expected" >> "$GITHUB_ENV"
+
+      - if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          install: >-
+            mingw-w64-x86_64-clang mingw-w64-x86_64-llvm
+            mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja gawk
+
+      - if: runner.os == 'Linux' && matrix.arch
+        name: Install Jammy LLVM
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-14 llvm-14-dev ninja-build
+          echo /usr/lib/llvm-14/bin >> "$GITHUB_PATH"
+
+      - if: runner.os == 'macOS'
+        name: Select upstream LLVM
+        run: |
+          brew list --versions llvm >/dev/null || brew install llvm
+          echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
+
+      - name: Build and strip
+        run: |
+          set -euo pipefail
+          build() {
+            local dir=$1
+            shift
+            cmake -S . -B "$dir" -G Ninja -DCMAKE_BUILD_TYPE=Release "$@"
+            cmake --build "$dir" --parallel 3
+            strip "$dir/$ENGINE"
+          }
+          if [[ -n $ARCH ]]; then
+            export CC=clang CXX=clang++
+            build build/ci -DUSE_UNIVERSAL=ON
+          else
+            CC=gcc CXX=g++ build build/ci \
+              -DUSE_SSE=ON -DUSE_AVX2=ON -DUSE_AVX512=OFF -DUSE_BMI2=OFF -DUSE_VNNI=OFF
+          fi
+          if [[ $RUNNER_OS == macOS ]]; then
+            build build/intel -DUSE_UNIVERSAL=ON -DCMAKE_OSX_ARCHITECTURES=x86_64
+            lipo -create "build/ci/$ENGINE" "build/intel/$ENGINE" -output build/universal
+            archs=$(lipo -archs build/universal)
+            [[ " $archs " == *" arm64 "* && " $archs " == *" x86_64 "* ]]
+            mv build/universal "build/ci/$ENGINE"
+          fi
+
+      - name: Check the shipped ELF in a clean Ubuntu 22.04 runtime
+        if: runner.os == 'Linux' && matrix.arch
+        run: |
+          docker run --rm -v "$PWD/build/ci/$ENGINE:/rapfi:ro" ubuntu:22.04 sh -ec '
+            apt-get update -qq
+            apt-get install -y --no-install-recommends libstdc++6 libatomic1
+            ldd /rapfi
+            LD_BIND_NOW=1 /rapfi --cpu-info'
+
+      - name: Check engine startup, bench and ISA selection
+        run: |
+          set -euo pipefail
+          cd build/ci
+          cp ../../../Networks/{config-example/config.toml,classical/model210901.bin,mix9svq/*.lz4} .
+          case "$RUNNER_OS" in
+            Linux)
+              cpu=$(LC_ALL=C lscpu | sed -n 's/^[[:space:]]*Model name:[[:space:]]*//p')
+              # Jammy's lscpu can omit newer Arm cores. Try LLVM, then the kernel's CPU IDs.
+              if [[ $ARCH == arm64 && ${cpu,,} =~ ^$|^-$|unknown ]]; then
+                cpu=$(awk '
+                  /Host CPU:/ && NF >= 3 && tolower($3) !~ /generic|unknown/ { print $3; exit }
+                  /^CPU implementer/ { vendor = $NF }
+                  /^CPU part/ { print "ARM64 " vendor "/" $NF; exit }
+                ' <(llc --version) /proc/cpuinfo)
+                cpu=${cpu:-ARM64}
+              fi
+              ;;
+            Windows) cpu=$(powershell.exe -NoProfile -Command '(Get-CimInstance Win32_Processor)[0].Name.Trim()' | tr -d '\r') ;;
+            macOS)   cpu=$(sysctl -n machdep.cpu.brand_string) ;;
+          esac || cpu=unknown
+
+          # ABOUT reports the build flags of the engine behind the selector.
+          check_engine() {
+            local tier=$1 build flags
+            shift
+            build=$(printf 'ABOUT\nEND\n' | "$@" | sed -n 's/^name="Rapfi", version="[^"]* (\([^)]*\))".*/\1/p')
+            compiler=${build%% on *}
+            case "$tier" in
+              base)       flags='' ;;
+              sse)        flags='SSE41' ;;
+              avx2)       flags='SSE41 AVX2' ;;
+              avxvnni)    flags='SSE41 AVX2 VNNI' ;;
+              avx512)     flags='SSE41 AVX2 AVX512 BMI2' ;;
+              avx512vnni) flags='SSE41 AVX2 AVX512 BMI2 VNNI' ;;
+              neon)       flags='NEON' ;;
+              dotprod)    flags='NEON_DOTPROD' ;;
+              *)          echo "Unknown engine tier: $tier" >&2; exit 1 ;;
+            esac
+            if [[ -z $build || $(sed -E 's/^.* on [^ ]+ *//' <<< "$build") != "$flags" ]]; then
+              echo "Expected $tier, ABOUT reported ${build:-no build information}" >&2
+              exit 1
+            fi
+          }
+
+          # Check the Intel slice under Rosetta, but only time the native build.
+          if [[ $RUNNER_OS == macOS ]] && arch -x86_64 /usr/bin/true 2>/dev/null; then
+            intel=$(arch -x86_64 "./$ENGINE" --cpu-info | sed -n 's/^Selected: //p')
+            check_engine "$intel" arch -x86_64 "./$ENGINE"
+          fi
+
+          metric() { sed -n "s|^MESSAGE $1: ||p" bench.log; }
+          bench() {
+            local nps moves nodes
+            check_engine "$1" "./$ENGINE"
+            echo "Bench | CPU: ${cpu:-unknown} | ISA: $1 ($2)"
+            "./$ENGINE" bench | tr -d '\r' | tee bench.log
+            grep -Fxq "MESSAGE Hash: $REFERENCE" bench.log
+            moves=$(metric Moves/s)
+            nps=$(metric Nodes/s)
+            nodes=$(metric Nodes)
+            [[ $moves =~ ^[0-9]+$ && $nps =~ ^[1-9][0-9]*$ && $nodes =~ ^[0-9]+$ ]]
+            if [[ $2 == forced && $nodes != "$auto_nodes" ]]; then
+              echo "$1 searched $nodes nodes, expected $auto_nodes" >&2
+              exit 1
+            fi
+            if [[ $2 == auto ]]; then auto_nodes=$nodes; fi
+            if [[ $1 == "$baseline" ]]; then ref_nps=$nps; fi
+            echo "$1 $2 $moves $nps $nodes" >> results.txt
+          }
+
+          : > results.txt
+          printf 'START 15\nINFO THREAD_NUM 1\nINFO MAX_DEPTH 1\nBEGIN\nEND\n' | "./$ENGINE" > start.log
+          grep -F 'mix9svq nnue: weight loaded' start.log
+          info() { "./$ENGINE" --cpu-info | tr -d '\r'; }
+          case "$ARCH" in
+            x64)   tiers='base sse avx2 avxvnni avx512 avx512vnni'; required=avx2; baseline=avx2 ;;
+            arm64) tiers='neon dotprod'; required=dotprod; baseline=neon ;;
+            '')    tiers=avx2; baseline=avx2 ;;
+          esac
+          if [[ -z $ARCH ]]; then
+            available=avx2
+            bench avx2 fixed
+          else
+            report=$(info)
+            echo "$report"
+            grep -Fxq "Built: $tiers" <<< "$report"
+            available=$(sed -n 's/^Available: //p' <<< "$report")
+            auto=$(sed -n 's/^Selected: //p' <<< "$report")
+            has() { [[ " $available " == *" $1 "* ]]; }
+            has "$required"
+            has "${tiers%% *}"
+            [[ $auto == "${available##* }" ]]
+            bench "$auto" auto
+            if RAPFI_MAX_ISA=invalid info; then echo 'Accepted invalid ISA cap'; exit 1; fi
+
+            expected=${tiers%% *}
+            for tier in $tiers; do
+              if has "$tier"; then expected=$tier; fi
+              export RAPFI_MAX_ISA=$tier
+              selected=$(info | sed -n 's/^Selected: //p')
+              if [[ $selected != "$expected" ]]; then
+                echo "RAPFI_MAX_ISA=$tier expected $expected, got ${selected:-no selection}" >&2
+                exit 1
+              fi
+              if [[ $selected == "$tier" && $tier != "$auto" ]]; then
+                bench "$selected" forced
+              else
+                check_engine "$selected" "./$ENGINE"
+              fi
+            done
+          fi
+
+          {
+            echo "### ${{ matrix.name }} · ${cpu:-unknown}"
+            echo "$compiler · $(wc -c < "$ENGINE") bytes"
+            echo
+            echo "Bench (${ARCH:-x64}) · Built: $tiers · Available: $available"
+            echo
+            echo "| ISA | Mode | Moves/s | Nodes/s | vs $baseline | Nodes | Hash |"
+            echo "|---|---|---:|---:|---:|---:|---|"
+            awk -v ref="$ref_nps" -v hash="$REFERENCE" '
+              { printf "| %s | %s | %d | %d | %.1f%% | %d | %s |\n", $1, $2, $3, $4, 100*$4/ref, $5, hash }
+            ' results.txt
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          awk '
+            $2 == "auto" { auto = $1; speed = $4 }
+            $4 > best { fastest = $1; best = $4 }
+            END {
+              if (auto && 100*speed <= 95*best)
+                printf "::warning::Auto %s was %.1f%% slower than %s. Verify with paired runs.\n", auto, 100*(1-speed/best), fastest
+            }' results.txt
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.arch
+        with:
+          name: Rapfi-${{ matrix.name }}-Universal
+          path: Rapfi/build/ci/${{ env.ENGINE }}
+          if-no-files-found: error
+
+  Fishtest:
+    needs: build
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/master' &&
+      !contains(github.event.head_commit.message, '[skip fishtest]') &&
+      (contains(github.event.head_commit.message, '[fishtest]') ||
+       contains(github.event.head_commit.message, '[fishtest '))
+    uses: ./.github/workflows/testing.yml
+    secrets:
+      NOTHING: ${{ secrets.NOTHING }}

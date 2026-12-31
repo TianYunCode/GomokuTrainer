@@ -1,0 +1,50 @@
+name: Universal checks
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/universal.yml
+      - Rapfi/CMakeLists.txt
+      - Rapfi/CMakePresets.json
+      - Rapfi/cmake/**
+      - Rapfi/universal/**
+
+permissions:
+  contents: read
+
+jobs:
+  # PRs to master already run the native matrix directly.
+  native:
+    if: github.base_ref != 'master'
+    uses: ./.github/workflows/rapfi.yml
+
+  android:
+    name: Android ARM64 (API 26)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: Rapfi
+        shell: bash
+    env:
+      NDK_VERSION: 27.3.13750724
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install NDK r27d and matching host LLVM
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-18 llvm-18-dev ninja-build
+          if [[ ! -d "$ANDROID_HOME/ndk/$NDK_VERSION" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION"
+          fi
+
+      - name: Cross-compile and inspect the ARM64 executable
+        run: |
+          cmake -S . -B build/android -G Ninja -DCMAKE_BUILD_TYPE=Release -DUSE_UNIVERSAL=ON \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/$NDK_VERSION/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26 -DANDROID_STL=c++_static \
+            -DHOST_CLANGXX=/usr/bin/clang++-18 -DLLVM_CONFIG=/usr/bin/llvm-config-18
+          cmake --build build/android --parallel 3
+          llvm-readelf-18 -h build/android/pbrain-rapfi | grep -E 'Machine:[[:space:]]+AArch64'

@@ -1,0 +1,6 @@
+Rapfi (Gomoku/Renju engine)
+===========================
+Upstream: https://github.com/dotb1ue/rapfi  (old URL: https://github.com/dhbloo/rapfi)
+License : GPL-3.0 (see Copying.txt)
+Source  : 本项目源码树 third_party/rapfi （与上游 commit 79f5d56 "prepare Rapfi 0.45.2" 一致）
+Binary  : pbrain-rapfi-windows-avx2.exe （64 位，需配合 config.toml + 4 个 *.bin.lz4 权重 + model210901.bin 使用）

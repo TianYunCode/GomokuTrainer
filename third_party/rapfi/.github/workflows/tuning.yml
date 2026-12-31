@@ -1,0 +1,16 @@
+name: Tune
+
+on:
+  push:
+    branches: [tune]
+  pull_request:
+    branches: [tune]
+
+permissions:
+  contents: read
+
+jobs:
+  tune:
+    uses: ./.github/workflows/testing.yml
+    secrets:
+      NOTHING: ${{ secrets.NOTHING }}
