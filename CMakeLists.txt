@@ -41,6 +41,7 @@ add_library(gomoku_ui STATIC
     src/ui/mainwindow.cpp
     src/ui/matchdialog.h
     src/ui/matchdialog.cpp
+    src/ui/mainwindow_settings.cpp
 )
 target_link_libraries(gomoku_ui PUBLIC gomoku_core Qt6::Widgets)
 
