@@ -176,13 +176,17 @@ int countFours(const Grid &g, int x, int y)
 
 int countThrees(const Grid &g, int x, int y, int depth);
 
+// 递归判定深度：越深越能覆盖“假三 / 禁手点形成的三”的嵌套情况。
+// 4 层在空盘扫描上仍远低于性能上限（见 test_stress::forbiddenScanPerformance）。
+constexpr int kMaxFoulSearchDepth = 4;
+
 bool isFoulAt(const Grid &g, int x, int y, int depth)
 {
     if (hasOverlineAt(g, x, y))
         return true;
     if (countFours(g, x, y) >= 2)
         return true;
-    if (depth < 2 && countThrees(g, x, y, depth + 1) >= 2)
+    if (depth < kMaxFoulSearchDepth && countThrees(g, x, y, depth + 1) >= 2)
         return true;
     return false;
 }
