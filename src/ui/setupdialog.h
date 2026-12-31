@@ -20,6 +20,9 @@ struct GameSetup {
     int timeoutMs = 15000;
     bool showCoordinates = true;
     bool forbiddenLoses = false;
+    int openingIndex = -1;        // -1 = 自由开局；否则为 allOpenings() 下标（连珠指定开局）
+    int humanMoveLimitMs = 0;     // 0 = 不限时
+    bool analysisEnabled = false;
 };
 
 class SetupDialog : public QDialog {
@@ -43,10 +46,13 @@ private:
     QRadioButton *playBlack_ = nullptr;
     QRadioButton *playWhite_ = nullptr;
     QComboBox *engineBox_ = nullptr;
+    QComboBox *openingBox_ = nullptr;
     QLabel *engineHint_ = nullptr;
     QSpinBox *timeoutBox_ = nullptr;
+    QSpinBox *humanLimitBox_ = nullptr;
     QCheckBox *coordsBox_ = nullptr;
     QCheckBox *forbiddenLosesBox_ = nullptr;
+    QCheckBox *analysisBox_ = nullptr;
 
     QVector<EngineEntry> engines_;
 };

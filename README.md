@@ -1,4 +1,4 @@
-# 五子棋训练器（GomokuTrainer）v1.2.1
+# 五子棋训练器（GomokuTrainer）v1.3.0
 
 Qt 6 / C++17 编写的人机对弈五子棋训练工具，AI 使用现成的 Gomocup（pbrain）引擎
 （Rapfi、Yixin2018、Tito2014、PentaZen2021、Pela2023、HForbid、HGarden、Hewer12、RenjuSolver）。
@@ -27,7 +27,16 @@ Qt 6 / C++17 编写的人机对弈五子棋训练工具，AI 使用现成的 Gom
 ## 运行
 
 直接运行打包版：../GomokuTrainer-win64/GomokuTrainer.exe，
-或运行安装包 GomokuTrainer_Setup_1.2.1.exe（Inno Setup，开始菜单 / 可选桌面快捷方式）。
+或运行安装包 GomokuTrainer_Setup_1.3.0.exe（Inno Setup，开始菜单 / 可选桌面快捷方式）。
+
+## v1.3.0 新增
+- 分析面板（F5）：Rapfi / Yixin 多点分析（YXNBEST），棋盘上显示候选点排名与评分
+- 复盘：打开 SGF/JSON 棋谱，←/→ 翻手、Home/End 首尾、Ctrl+Enter 从当前手继续
+- 连珠 26 种开局识别（状态栏显示开局名）与“指定开局”自动摆前三手
+- 我的每手时限（倒计时，超时判负）、对局统计（各引擎胜负记录）
+- 视图：坐标从下往上、深色/浅色主题、落子音效、显示协议原文
+- 键盘落子：方向键移动光标、回车/空格落子
+- 引擎修复：Rapfi 连珠规则码修正为 4（原 5 被当作 Swap1）；RenjuSolver 看门狗放宽到 180 秒
 
 首次启动会弹出“开始新对局”对话框。整个 GomokuTrainer-win64 文件夹可整体拷到其他电脑使用，
 引擎在 exe 同目录的 AIEngine 里，下拉框直接显示名称（Rapfi（推荐）、Yixin2018、Tito2014、

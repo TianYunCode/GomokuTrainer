@@ -2,7 +2,7 @@
 ; 结构参考 C:\Users\wangt\data\iss\ble-tool.iss
 
 #define MyAppName "五子棋训练器"
-#define MyAppVersion "1.2.2"
+#define MyAppVersion "1.3.0"
 #define MyAppPublisher "GomokuTrainer"
 #define MyAppExeName "GomokuTrainer.exe"
 #define MyAppSourceDir "C:\Users\wangt\Documents\Codex\2026-12-31\8\outputs\GomokuTrainer-win64"

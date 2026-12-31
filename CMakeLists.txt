@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(GomokuTrainer VERSION 1.2.2 LANGUAGES CXX)
+project(GomokuTrainer VERSION 1.3.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -22,6 +22,10 @@ set(GOMOKU_CORE_SOURCES
     src/core/childprocess.cpp
     src/core/engineregistry.h
     src/core/engineregistry.cpp
+    src/core/openings.h
+    src/core/openings.cpp
+    src/core/gamerecord.h
+    src/core/gamerecord.cpp
 )
 
 add_library(gomoku_core STATIC ${GOMOKU_CORE_SOURCES})
@@ -87,4 +91,9 @@ if(GOMOKU_BUILD_TESTS)
     target_link_libraries(test_stress PRIVATE gomoku_ui Qt6::Test)
     add_test(NAME stress COMMAND test_stress)
     set_tests_properties(stress PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+    qt_add_executable(test_core_extra tests/test_core_extra.cpp)
+    target_link_libraries(test_core_extra PRIVATE gomoku_core Qt6::Test)
+    add_test(NAME core_extra COMMAND test_core_extra)
+    set_tests_properties(core_extra PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()

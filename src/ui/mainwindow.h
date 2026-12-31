@@ -3,12 +3,16 @@
 #include <QMainWindow>
 #include <QElapsedTimer>
 #include <QPoint>
+#include <QMap>
+#include <QVector>
 
 #include <vector>
 
 #include "core/board.h"
 #include "core/engineclient.h"
 #include "ui/setupdialog.h"
+#include "ui/boardwidget.h"
+#include "core/gamerecord.h"
 
 class BoardWidget;
 class QAction;
@@ -60,6 +64,22 @@ private slots:
     void toggleCoordinates(bool on);
     void updateThinkingLabel();
     void showAbout();
+    void analyzePosition();
+    void onAnalysisCandidate(int rank, int eval, int depth, const QString &pv);
+    void onAnalysisDone();
+    void onAnalysisInfo(const QString &text);
+    void showStats();
+    void openRecord();
+    void reviewPrev();
+    void reviewNext();
+    void reviewFirst();
+    void reviewLast();
+    void resumeFromReview();
+    void toggleRowBottom(bool on);
+    void toggleTheme(bool on);
+    void toggleSound(bool on);
+    void toggleProtocolLog(bool on);
+    void onHumanTimerTick();
 
 private:
     void buildUi();
@@ -76,6 +96,11 @@ private:
     void handleEngineFault(const QString &text);
     void updateWindowTitle();
     QString recordText() const;
+    void setReviewPly(int ply);
+    void updateReviewUi();
+    void startHumanClock();
+    void stopHumanClock();
+    void recordStat(bool humanWon);
 
     Stone sideToMove() const;
     bool isHumanTurn() const;
@@ -85,6 +110,7 @@ private:
     Board board_;
     GameSetup setup_;
     EngineClient *engine_ = nullptr;
+    EngineClient *analysisEngine_ = nullptr;
 
     bool engineSynced_ = false;
     bool gameOver_ = false;
@@ -97,6 +123,8 @@ private:
     QTableWidget *moveTable_ = nullptr;
     QPlainTextEdit *engineLog_ = nullptr;
     QLabel *engineLabel_ = nullptr;
+    QLabel *analysisLabel_ = nullptr;
+    QTableWidget *analysisTable_ = nullptr;
     QLabel *hoverLabel_ = nullptr;
     QPushButton *againButton_ = nullptr;
     QTimer *thinkTimer_ = nullptr;
@@ -107,6 +135,27 @@ private:
     QAction *coordsAction_ = nullptr;
     QPoint highlightPoint_{-1, -1};
     qint64 lastEngineMs_ = -1;
+    // 分析
+    QMap<int, QPair<int, QString>> analysisCandidates_;
+    bool analysisActive_ = false;
+    // 复盘
+    bool reviewing_ = false;
+    int reviewPly_ = 0;
+    QVector<Move> reviewMoves_;
+    // 人类限时
+    QTimer *humanTimer_ = nullptr;
+    QElapsedTimer humanElapsed_;
+    int humanLimitMs_ = 0;
+    // 视图选项
+    bool darkTheme_ = true;
+    bool rowOneAtBottom_ = false;
+    bool soundOn_ = true;
+    bool protocolLog_ = false;
+    QAction *rowBottomAct_ = nullptr;
+    QAction *themeAct_ = nullptr;
+    QAction *soundAct_ = nullptr;
+    QAction *protocolAct_ = nullptr;
+    QAction *analysisAct_ = nullptr;
 };
 
 } // namespace gomoku

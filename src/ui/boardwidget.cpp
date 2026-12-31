@@ -1,5 +1,7 @@
 #include "ui/boardwidget.h"
 
+#include <QFocusEvent>
+#include <QKeyEvent>
 #include <QLinearGradient>
 #include <QMouseEvent>
 #include <QPainter>
@@ -17,6 +19,7 @@ BoardWidget::BoardWidget(QWidget *parent)
     : QWidget(parent)
 {
     setMouseTracking(true);
+    setFocusPolicy(Qt::StrongFocus);
     setAttribute(Qt::WA_OpaquePaintEvent, true);
     setMinimumSize(360, 360);
 }
@@ -53,6 +56,18 @@ void BoardWidget::setShowCoordinates(bool on)
     update();
 }
 
+void BoardWidget::setRowOneAtBottom(bool on)
+{
+    rowOneAtBottom_ = on;
+    update();
+}
+
+void BoardWidget::setDarkTheme(bool on)
+{
+    darkTheme_ = on;
+    update();
+}
+
 void BoardWidget::setForbiddenPoints(const QSet<int> &points)
 {
     forbidden_ = points;
@@ -78,6 +93,18 @@ void BoardWidget::setResultOverlay(const QString &text, bool positive)
     update();
 }
 
+void BoardWidget::setCandidates(const std::vector<Candidate> &candidates)
+{
+    candidates_ = candidates;
+    update();
+}
+
+void BoardWidget::setCursorPoint(const QPoint &point)
+{
+    cursor_ = point;
+    update();
+}
+
 void BoardWidget::resetTransientState()
 {
     hover_ = QPoint(-1, -1);
@@ -85,6 +112,7 @@ void BoardWidget::resetTransientState()
     winLine_.clear();
     forbidden_.clear();
     resultText_.clear();
+    candidates_.clear();
     update();
 }
 
@@ -141,12 +169,17 @@ void BoardWidget::paintEvent(QPaintEvent *)
     p.setRenderHint(QPainter::TextAntialiasing, true);
 
     QLinearGradient bg(0, 0, 0, height());
-    bg.setColorAt(0.0, QColor(0x24, 0x26, 0x2b));
-    bg.setColorAt(1.0, QColor(0x17, 0x18, 0x1c));
+    if (darkTheme_) {
+        bg.setColorAt(0.0, QColor(0x24, 0x26, 0x2b));
+        bg.setColorAt(1.0, QColor(0x17, 0x18, 0x1c));
+    } else {
+        bg.setColorAt(0.0, QColor(0xf6, 0xf3, 0xec));
+        bg.setColorAt(1.0, QColor(0xe6, 0xe0, 0xd2));
+    }
     p.fillRect(rect(), bg);
 
     if (!board_) {
-        p.setPen(QColor(0x88, 0x88, 0x88));
+        p.setPen(darkTheme_ ? QColor(0x88, 0x88, 0x88) : QColor(0x55, 0x55, 0x55));
         p.drawText(rect(), Qt::AlignCenter, tr("请开始新对局"));
         return;
     }
@@ -202,20 +235,18 @@ void BoardWidget::paintEvent(QPaintEvent *)
         QFont f = font();
         f.setPointSizeF(qMax(7.0, qMin(11.0, step * 0.34)));
         p.setFont(f);
-        p.setPen(QColor(0xcf, 0xc6, 0xb4, 220));
+        p.setPen(darkTheme_ ? QColor(0xcf, 0xc6, 0xb4, 220) : QColor(0x4a, 0x45, 0x3c));
         for (int i = 0; i < n; ++i) {
             const QChar col('A' + i);
             const QRectF r(area.left() + step * i, area.top() - step * 0.72, step, step * 0.6);
             p.drawText(r, Qt::AlignCenter, QString(col));
+            const int row = rowOneAtBottom_ ? (n - i) : (i + 1);
             const QRectF r2(area.left() - step * 0.80, area.top() + step * i, step * 0.62, step);
-            p.drawText(r2, Qt::AlignCenter, QString::number(i + 1));
+            p.drawText(r2, Qt::AlignCenter, QString::number(row));
         }
     }
 
-    // 棋子的绘制半径
     const qreal radius = step * 0.44;
-
-    // 最后一手
     const QPoint last = board_->lastPoint();
 
     // 棋子
@@ -276,10 +307,39 @@ void BoardWidget::paintEvent(QPaintEvent *)
         }
     }
 
+    // 分析候选点
+    if (!candidates_.empty()) {
+        QFont f = font();
+        f.setPointSizeF(qMax(8.0, qMin(13.0, step * 0.36)));
+        f.setBold(true);
+        p.setFont(f);
+        for (const Candidate &cd : candidates_) {
+            if (!board_->inBounds(cd.x, cd.y))
+                continue;
+            const QPointF c = centerOf(cd.x, cd.y);
+            QColor col = cd.rank == 1 ? QColor(0x2f, 0x9f, 0x5f, 230) : QColor(0x2f, 0x6f, 0xd8, 210);
+            p.setPen(QPen(col, qMax(1.5, step * 0.05)));
+            p.setBrush(QColor(col.red(), col.green(), col.blue(), 45));
+            p.drawEllipse(c, radius * 0.92, radius * 0.92);
+            p.setPen(QColor(0x10, 0x10, 0x10));
+            const QString tag = QString::number(cd.rank);
+            p.drawText(QRectF(c.x() - radius, c.y() - radius, radius * 2, radius * 2), Qt::AlignCenter, tag);
+            if (cd.score != 0) {
+                QFont sf = font();
+                sf.setPointSizeF(qMax(6.0, qMin(9.0, step * 0.24)));
+                sf.setBold(false);
+                p.setFont(sf);
+                p.setPen(darkTheme_ ? QColor(0xff, 0xe0, 0x80) : QColor(0x8a, 0x5a, 0x00));
+                const QString sc = (cd.score > 0 ? QStringLiteral("+") : QString()) + QString::number(cd.score);
+                p.drawText(QRectF(c.x() - radius, c.y() + radius * 0.15, radius * 2, radius), Qt::AlignCenter, sc);
+                p.setFont(f);
+            }
+        }
+    }
+
     // 悬停预览
     if (interactive_ && hover_.x() >= 0 && board_->isEmpty(hover_.x(), hover_.y())) {
         const QPointF c = centerOf(hover_.x(), hover_.y());
-        // 十字辅助线
         QPen guide(QColor(0x1f, 0x6f, 0xeb, 90));
         guide.setWidthF(qMax(1.0, step * 0.02));
         p.setPen(guide);
@@ -297,6 +357,16 @@ void BoardWidget::paintEvent(QPaintEvent *)
         p.setPen(Qt::NoPen);
         p.setBrush(g);
         p.drawEllipse(c, radius, radius);
+    }
+
+    // 键盘光标
+    if (hasFocusRing_ && board_->inBounds(cursor_.x(), cursor_.y())) {
+        QPen ring(QColor(0x1f, 0x6f, 0xeb, 230));
+        ring.setWidthF(qMax(1.5, step * 0.04));
+        ring.setStyle(Qt::DashLine);
+        p.setPen(ring);
+        p.setBrush(Qt::NoBrush);
+        p.drawEllipse(centerOf(cursor_.x(), cursor_.y()), radius + step * 0.05, radius + step * 0.05);
     }
 
     // 棋谱选中的点
@@ -361,10 +431,14 @@ void BoardWidget::mouseMoveEvent(QMouseEvent *event)
 
 void BoardWidget::mousePressEvent(QMouseEvent *event)
 {
+    setFocus(Qt::MouseFocusReason);
     if (interactive_ && event->button() == Qt::LeftButton && board_) {
         const QPoint cell = cellAt(event->pos());
-        if (cell.x() >= 0 && board_->isEmpty(cell.x(), cell.y()))
-            emit pointClicked(cell.x(), cell.y());
+        if (cell.x() >= 0) {
+            cursor_ = cell;
+            if (board_->isEmpty(cell.x(), cell.y()))
+                emit pointClicked(cell.x(), cell.y());
+        }
     }
     QWidget::mousePressEvent(event);
 }
@@ -378,3 +452,55 @@ void BoardWidget::leaveEvent(QEvent *event)
     }
     QWidget::leaveEvent(event);
 }
+
+void BoardWidget::keyPressEvent(QKeyEvent *event)
+{
+    if (!board_) {
+        QWidget::keyPressEvent(event);
+        return;
+    }
+    const int n = board_->size();
+    int x = cursor_.x();
+    int y = cursor_.y();
+    switch (event->key()) {
+    case Qt::Key_Left:  --x; break;
+    case Qt::Key_Right: ++x; break;
+    case Qt::Key_Up:    --y; break;
+    case Qt::Key_Down:  ++y; break;
+    case Qt::Key_Return:
+    case Qt::Key_Enter:
+    case Qt::Key_Space:
+        if (interactive_ && board_->isEmpty(x, y)) {
+            emit pointClicked(x, y);
+            event->accept();
+            return;
+        }
+        break;
+    default:
+        QWidget::keyPressEvent(event);
+        return;
+    }
+    x = qBound(0, x, n - 1);
+    y = qBound(0, y, n - 1);
+    if (x != cursor_.x() || y != cursor_.y()) {
+        cursor_ = QPoint(x, y);
+        emit cursorMoved(x, y);
+        update();
+    }
+    event->accept();
+}
+
+void BoardWidget::focusInEvent(QFocusEvent *event)
+{
+    hasFocusRing_ = true;
+    update();
+    QWidget::focusInEvent(event);
+}
+
+void BoardWidget::focusOutEvent(QFocusEvent *event)
+{
+    hasFocusRing_ = false;
+    update();
+    QWidget::focusOutEvent(event);
+}
+

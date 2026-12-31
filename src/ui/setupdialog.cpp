@@ -15,6 +15,8 @@
 #include <QSpinBox>
 #include <QVBoxLayout>
 
+#include "core/openings.h"
+
 using namespace gomoku;
 
 SetupDialog::SetupDialog(QWidget *parent)
@@ -67,10 +69,24 @@ SetupDialog::SetupDialog(QWidget *parent)
     timeoutBox_->setSingleStep(500);
     timeoutBox_->setSuffix(tr(" 毫秒"));
     form->addRow(tr("每手思考时限:"), timeoutBox_);
+    openingBox_ = new QComboBox(optionsBox);
+    openingBox_->addItem(tr("自由开局（不使用指定开局）"), -1);
+    for (int i = 0; i < static_cast<int>(allOpenings().size()); ++i) {
+        const OpeningDef &d = allOpenings()[static_cast<size_t>(i)];
+        openingBox_->addItem(QStringLiteral("%1（%2）").arg(QString::fromUtf8(d.cn),
+                                                          QString::fromLatin1(d.en)), i);
+    }
+    form->addRow(tr("开局（连珠指定开局）:"), openingBox_);
+    humanLimitBox_ = new QSpinBox(optionsBox);
+    humanLimitBox_->setRange(0, 600);
+    humanLimitBox_->setSuffix(tr(" 秒（0=不限时）"));
+    form->addRow(tr("我的每手时限:"), humanLimitBox_);
     coordsBox_ = new QCheckBox(tr("在棋盘上显示坐标"), optionsBox);
     form->addRow(QString(), coordsBox_);
     forbiddenLosesBox_ = new QCheckBox(tr("黑方走出禁手直接判负（否则不允许落子）"), optionsBox);
     form->addRow(QString(), forbiddenLosesBox_);
+    analysisBox_ = new QCheckBox(tr("开局后自动分析（Rapfi/Yixin 支持多点分析）"), optionsBox);
+    form->addRow(QString(), analysisBox_);
     root->addWidget(optionsBox);
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
@@ -131,6 +147,10 @@ void SetupDialog::setSetup(const GameSetup &setup)
     timeoutBox_->setValue(setup.timeoutMs);
     coordsBox_->setChecked(setup.showCoordinates);
     forbiddenLosesBox_->setChecked(setup.forbiddenLoses);
+    analysisBox_->setChecked(setup.analysisEnabled);
+    const int oi = openingBox_->findData(setup.openingIndex);
+    openingBox_->setCurrentIndex(oi >= 0 ? oi : 0);
+    humanLimitBox_->setValue(setup.humanMoveLimitMs / 1000);
 
     const int idx = engineBox_->findData(setup.engineExe);
     if (idx >= 0)
@@ -147,6 +167,9 @@ GameSetup SetupDialog::setup() const
     s.timeoutMs = timeoutBox_->value();
     s.showCoordinates = coordsBox_->isChecked();
     s.forbiddenLoses = forbiddenLosesBox_->isChecked();
+    s.analysisEnabled = analysisBox_->isChecked();
+    s.openingIndex = openingBox_->currentData().toInt();
+    s.humanMoveLimitMs = humanLimitBox_->value() * 1000;
     return s;
 }
 
@@ -160,5 +183,8 @@ void SetupDialog::persist()
     settings.setValue(QStringLiteral("game/timeoutMs"), s.timeoutMs);
     settings.setValue(QStringLiteral("ui/showCoordinates"), s.showCoordinates);
     settings.setValue(QStringLiteral("game/forbiddenLoses"), s.forbiddenLoses);
+    settings.setValue(QStringLiteral("game/openingIndex"), s.openingIndex);
+    settings.setValue(QStringLiteral("game/humanMoveLimitMs"), s.humanMoveLimitMs);
+    settings.setValue(QStringLiteral("game/analysisEnabled"), s.analysisEnabled);
 }
 
