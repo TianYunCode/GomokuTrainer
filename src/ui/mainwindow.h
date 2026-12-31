@@ -80,6 +80,7 @@ private slots:
     void toggleSound(bool on);
     void toggleProtocolLog(bool on);
     void onHumanTimerTick();
+    void openMatch();
 
 private:
     void buildUi();

@@ -12,6 +12,7 @@
 #include "ui/boardwidget.h"
 #include "ui/mainwindow.h"
 #include "ui/setupdialog.h"
+#include "ui/matchdialog.h"
 
 using namespace gomoku;
 
@@ -24,6 +25,7 @@ private slots:
     void enginePlaysBlack();
     void resignShowsResult();
     void setupDialogRenders();
+    void matchDialogRuns();
 };
 
 static QString pickEngine(const QString &needle)
@@ -186,6 +188,17 @@ void UiTest::resignShowsResult()
         QVERIFY(window.grab().save(path));
         qInfo() << "saved" << path;
     }
+}
+
+void UiTest::matchDialogRuns()
+{
+    const QString exe = pickEngine(QStringLiteral("Tito"));
+    QVERIFY(!exe.isEmpty());
+    MatchDialog dlg;
+    QSignalSpy spy(&dlg, &MatchDialog::matchFinished);
+    dlg.startProgrammatic(exe, exe, 1, 300, RuleSet::FreeStyle);
+    QVERIFY2(spy.wait(120000), "match did not finish");
+    QCOMPARE(spy.count(), 1);
 }
 
 void UiTest::setupDialogRenders()

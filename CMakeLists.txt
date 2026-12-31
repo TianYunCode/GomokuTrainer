@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(GomokuTrainer VERSION 1.3.0 LANGUAGES CXX)
+project(GomokuTrainer VERSION 1.3.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -39,6 +39,8 @@ add_library(gomoku_ui STATIC
     src/ui/setupdialog.cpp
     src/ui/mainwindow.h
     src/ui/mainwindow.cpp
+    src/ui/matchdialog.h
+    src/ui/matchdialog.cpp
 )
 target_link_libraries(gomoku_ui PUBLIC gomoku_core Qt6::Widgets)
 

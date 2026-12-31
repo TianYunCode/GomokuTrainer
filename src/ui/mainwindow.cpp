@@ -25,6 +25,7 @@
 #include <QVBoxLayout>
 
 #include "ui/boardwidget.h"
+#include "ui/matchdialog.h"
 #include "core/openings.h"
 #include "core/gamerecord.h"
 
@@ -212,6 +213,10 @@ void MainWindow::buildUi()
     analysisAct_ = makeAction(tr("分析当前局面"), QKeySequence(Qt::Key_F5),
                               tr("F5：对当前局面做多点分析（Rapfi / Yixin）"),
                               [this] { analyzePosition(); });
+    QAction *hintAct = makeAction(tr("提示最佳点"), QKeySequence(Qt::Key_F6),
+                                  tr("F6：分析并提示最佳落点"), [this] { analyzePosition(); });
+    QAction *matchAct = makeAction(tr("引擎对战…"), QKeySequence(Qt::CTRL | Qt::Key_M),
+                                   tr("让两个引擎互相对战并统计结果"), [this] { openMatch(); });
     QAction *statsAct = makeAction(tr("对局统计…"), QKeySequence(Qt::CTRL | Qt::Key_I),
                                    tr("查看各引擎的战绩统计"), [this] { showStats(); });
     resignAction_ = makeAction(tr("认输"), QKeySequence(Qt::CTRL | Qt::Key_L),
@@ -225,6 +230,8 @@ void MainWindow::buildUi()
     gameMenu->addSeparator();
     gameMenu->addAction(saveAction_);
     gameMenu->addAction(analysisAct_);
+    gameMenu->addAction(hintAct);
+    gameMenu->addAction(matchAct);
     gameMenu->addAction(statsAct);
     gameMenu->addAction(resignAction_);
     gameMenu->addSeparator();
@@ -542,6 +549,20 @@ bool MainWindow::placeMove(int x, int y, Stone stone)
     }
 
     updateStatusUi();
+    // 失误提示：若此前有分析结果，比较人类落子与引擎推荐
+    if (stone == setup_.humanStone && analysisCandidates_.contains(1)) {
+        const auto best = analysisCandidates_.value(1);
+        const QString bestMove = best.second.split(QLatin1Char(' '), Qt::SkipEmptyParts).value(0);
+        int bx = -1;
+        int by = -1;
+        if (EngineClient::parseCoordToken(bestMove, &bx, &by) && (bx != x || by != y)) {
+            statusBar()->showMessage(tr("提示：引擎更推荐 %1（评分 %2）").arg(bestMove).arg(best.first), 6000);
+            logEngine(tr("[提示] 引擎推荐 %1（评分 %2），你下的是 %3").arg(bestMove).arg(best.first).arg(coordText(x, y)));
+        }
+        analysisCandidates_.clear();
+        analysisTable_->setRowCount(0);
+        boardWidget_->setCandidates({});
+    }
     if (setup_.analysisEnabled && !gameOver_ && !reviewing_) {
         QTimer::singleShot(250, this, [this] {
             if (!gameOver_ && !thinking_ && !reviewing_)
@@ -1190,6 +1211,13 @@ void MainWindow::stopHumanClock()
     if (humanTimer_)
         humanTimer_->stop();
 }
+
+void MainWindow::openMatch()
+{
+    MatchDialog dlg(this);
+    dlg.exec();
+}
+
 
 void MainWindow::onHumanTimerTick()
 {
