@@ -1,4 +1,4 @@
-# 五子棋训练器（GomokuTrainer）v1.3.5
+# 五子棋训练器（GomokuTrainer）v1.3.6
 
 Qt 6 / C++17 编写的人机对弈五子棋训练工具，AI 使用现成的 Gomocup（pbrain）引擎
 （Rapfi、Yixin2018、Tito2014、PentaZen2021、Pela2023、HForbid、HGarden、Hewer12、RenjuSolver）。
@@ -27,7 +27,11 @@ Qt 6 / C++17 编写的人机对弈五子棋训练工具，AI 使用现成的 Gom
 ## 运行
 
 直接运行打包版：../GomokuTrainer-win64/GomokuTrainer.exe，
-或运行安装包 GomokuTrainer_Setup_1.3.5.exe（Inno Setup，开始菜单 / 可选桌面快捷方式）。
+或运行安装包 GomokuTrainer_Setup_1.3.6.exe（Inno Setup，开始菜单 / 可选桌面快捷方式）。
+
+## v1.3.6 新增
+- 保存/载入 SGF / JSON 变招分支；复盘“切换变招…”（Ctrl+B）
+- 英文翻译补齐到 281 条，core_extra 测试扩充到 16 项
 
 ## v1.3.5 新增
 - Soosorv-8 开局（连珠）：26 定式、两次换色、白方声明 1–8 个候选、白方二/多选一

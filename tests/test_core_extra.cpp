@@ -16,6 +16,8 @@ private slots:
     void sgfRoundTrip();
     void sgfRejectInvalid();
     void jsonRoundTrip();
+    void sgfVariationsRoundTrip();
+    void jsonVariationsRoundTrip();
 };
 
 void CoreExtraTest::openingDirect_data()
@@ -128,6 +130,41 @@ void CoreExtraTest::jsonRoundTrip()
     QCOMPARE(out.humanStone, Stone::White);
     QCOMPARE(out.engineName, QStringLiteral("Rapfi"));
     QCOMPARE(out.moves.size(), size_t(2));
+}
+
+
+void CoreExtraTest::sgfVariationsRoundTrip()
+{
+    GameRecord rec;
+    rec.rule = RuleSet::Renju;
+    rec.moves = {{7, 7, Stone::Black}, {8, 7, Stone::White}, {7, 8, Stone::Black}};
+    rec.variations = {
+        {{7, 7, Stone::Black}, {8, 7, Stone::White}, {7, 8, Stone::Black}, {8, 8, Stone::White}, {6, 6, Stone::Black}},
+        {{7, 7, Stone::Black}, {8, 7, Stone::White}, {7, 8, Stone::Black}, {6, 8, Stone::White}, {9, 9, Stone::Black}},
+    };
+    const QString sgf = toSgfWithVariations(rec);
+    GameRecord out;
+    QVERIFY(fromSgfWithVariations(sgf, &out));
+    QCOMPARE(out.moves.size(), rec.moves.size());
+    QCOMPARE(out.variations.size(), size_t(2));
+    QCOMPARE(out.variations[0].back().x, 6);
+    QCOMPARE(out.variations[0].back().y, 6);
+    QCOMPARE(out.variations[1].back().x, 9);
+    QCOMPARE(out.variations[1].back().y, 9);
+}
+
+void CoreExtraTest::jsonVariationsRoundTrip()
+{
+    GameRecord rec;
+    rec.rule = RuleSet::Renju;
+    rec.moves = {{7, 7, Stone::Black}, {8, 7, Stone::White}};
+    rec.variations = {{{7, 7, Stone::Black}, {8, 7, Stone::White}, {9, 9, Stone::Black}}};
+    GameRecord out;
+    QVERIFY(fromJson(toJson(rec), &out));
+    QCOMPARE(out.variations.size(), size_t(1));
+    QCOMPARE(out.variations[0].size(), size_t(3));
+    QCOMPARE(out.variations[0].back().x, 9);
+    QCOMPARE(out.variations[0].back().y, 9);
 }
 
 QTEST_MAIN(CoreExtraTest)

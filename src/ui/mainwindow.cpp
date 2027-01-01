@@ -313,6 +313,9 @@ void MainWindow::buildUi()
     auto *resumeAct = reviewMenu->addAction(tr("从当前手继续"));
     resumeAct->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_Return));
     connect(resumeAct, &QAction::triggered, this, &MainWindow::resumeFromReview);
+    auto *varAct = reviewMenu->addAction(tr("切换变招…"));
+    varAct->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_B));
+    connect(varAct, &QAction::triggered, this, &MainWindow::openVariation);
 
     helpMenu->addAction(tr("关于"), this, &MainWindow::showAbout);
 
@@ -1260,7 +1263,7 @@ void MainWindow::openRecord()
     const QString text = QString::fromUtf8(file.readAll());
     GameRecord rec;
     const bool ok = path.endsWith(QStringLiteral(".sgf"), Qt::CaseInsensitive)
-                        ? fromSgf(text, &rec)
+                        ? fromSgfWithVariations(text, &rec)
                         : fromJson(text, &rec);
     if (!ok) {
         QMessageBox::warning(this, tr("打开失败"), tr("不是有效的 SGF / JSON 棋谱。"));
@@ -1276,6 +1279,15 @@ void MainWindow::openRecord()
         reviewMoves_.push_back(m);
     branchHistory_.clear();
     branchPly_.clear();
+    loadedVariations_.clear();
+    variations_.clear();
+    for (const std::vector<Move> &var : rec.variations) {
+        QVector<Move> qvar;
+        for (const Move &m : var)
+            qvar.append(m);
+        loadedVariations_.append(qvar);
+        variations_.append(qvar);
+    }
     reviewing_ = true;
     gameOver_ = false;
     thinking_ = false;
@@ -1771,5 +1783,43 @@ void MainWindow::finishSoosorvProposals()
         startHumanClock();
     else
         askEngineMove();
+}
+
+
+
+void MainWindow::openVariation()
+{
+    if (!reviewing_ || loadedVariations_.isEmpty())
+        return;
+    QMessageBox box(this);
+    box.setWindowTitle(tr("选择变招"));
+    box.setText(tr("请选择要查看的变招（主变化为第 0 项）："));
+    QVector<QPushButton *> buttons;
+    for (int i = 0; i < loadedVariations_.size(); ++i) {
+        QPushButton *btn = box.addButton(tr("变招 %1（%2 手）").arg(i + 1).arg(loadedVariations_.at(i).size()),
+                                         QMessageBox::ActionRole);
+        buttons.append(btn);
+    }
+    QPushButton *mainBtn = box.addButton(tr("主变化"), QMessageBox::AcceptRole);
+    box.addButton(QMessageBox::Cancel);
+    box.exec();
+    if (box.clickedButton() == mainBtn) {
+        reviewMoves_.clear();
+        for (const QVector<Move> &var : loadedVariations_) {
+            if (!var.isEmpty())
+                reviewMoves_.push_back(var.first());
+        }
+        setReviewPly(static_cast<int>(reviewMoves_.size()));
+        statusBar()->showMessage(tr("已切换到主变化"), 3000);
+        return;
+    }
+    for (int i = 0; i < buttons.size(); ++i) {
+        if (box.clickedButton() == buttons.at(i)) {
+            reviewMoves_ = loadedVariations_.at(i);
+            setReviewPly(static_cast<int>(reviewMoves_.size()));
+            statusBar()->showMessage(tr("已切换到变招 %1").arg(i + 1), 3000);
+            return;
+        }
+    }
 }
 

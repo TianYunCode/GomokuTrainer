@@ -13,7 +13,7 @@ int main(int argc, char *argv[])
     QApplication app(argc, argv);
     QApplication::setApplicationName(QStringLiteral("GomokuTrainer"));
     QApplication::setOrganizationName(QStringLiteral("GomokuTrainer"));
-    QApplication::setApplicationVersion(QStringLiteral("1.3.5"));
+    QApplication::setApplicationVersion(QStringLiteral("1.3.6"));
     // 便携模式：配置文件写在 exe 同目录的 GomokuTrainer 子目录
     QSettings::setDefaultFormat(QSettings::IniFormat);
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope,

@@ -457,7 +457,7 @@
     </message>
     <message>
         <source>文本棋谱 (*.txt)</source>
-        <translation>Text record (*.txt)</translation>
+        <translation type="vanished">Text record (*.txt)</translation>
     </message>
     <message>
         <source>保存失败</source>
@@ -856,6 +856,38 @@ Variations:
     <message>
         <source>候选 %1：%2</source>
         <translation>Proposal %1: %2</translation>
+    </message>
+    <message>
+        <source>切换变招…</source>
+        <translation>Switch variation…</translation>
+    </message>
+    <message>
+        <source>选择变招</source>
+        <translation>Choose variation</translation>
+    </message>
+    <message>
+        <source>请选择要查看的变招（主变化为第 0 项）：</source>
+        <translation>Choose a variation to view (main line is item 0):</translation>
+    </message>
+    <message>
+        <source>变招 %1（%2 手）</source>
+        <translation>Variation %1 (%2 moves)</translation>
+    </message>
+    <message>
+        <source>主变化</source>
+        <translation>Main line</translation>
+    </message>
+    <message>
+        <source>已切换到主变化</source>
+        <translation>Switched to the main line</translation>
+    </message>
+    <message>
+        <source>已切换到变招 %1</source>
+        <translation>Switched to variation %1</translation>
+    </message>
+    <message>
+        <source>SGF 棋谱 (*.sgf);;JSON 棋谱 (*.json);;文本棋谱 (*.txt)</source>
+        <translation>SGF record (*.sgf);;JSON record (*.json);;Text record (*.txt)</translation>
     </message>
 </context>
 <context>

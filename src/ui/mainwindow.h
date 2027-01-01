@@ -84,6 +84,7 @@ private slots:
     void setLanguage(const QString &code);
     void onHumanTimerTick();
     void openMatch();
+    void openVariation();
     void askSwap2Choice();
     void askRifColorChoice();
     bool placeRifProposal(int x, int y);
@@ -165,6 +166,7 @@ private:
     QVector<Move> reviewMoves_;
     QVector<QVector<Move>> branchHistory_;
     QVector<QVector<Move>> variations_;
+    QVector<QVector<Move>> loadedVariations_;
     QVector<int> branchPly_;
     // 人类限时
     QTimer *humanTimer_ = nullptr;

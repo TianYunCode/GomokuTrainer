@@ -11,6 +11,8 @@
 #include <QTableWidget>
 
 #include "core/engineregistry.h"
+#include "core/gamerecord.h"
+#include "core/openings.h"
 
 using namespace gomoku;
 
@@ -26,13 +28,41 @@ void MainWindow::saveRecord()
     if (board_.moveCount() == 0)
         return;
     const QString defaultName =
-        QStringLiteral("gomoku_%1.txt")
+        QStringLiteral("gomoku_%1.sgf")
             .arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd_HHmm")));
     const QString path = QFileDialog::getSaveFileName(this, tr("保存棋谱"),
                                                       QDir::home().filePath(defaultName),
-                                                      tr("文本棋谱 (*.txt)"));
+                                                      tr("SGF 棋谱 (*.sgf);;JSON 棋谱 (*.json);;文本棋谱 (*.txt)"));
     if (path.isEmpty())
         return;
+    GameRecord rec;
+    rec.rule = setup_.rule;
+    rec.engineName = EngineRegistry::displayNameFor(setup_.engineExe);
+    rec.humanStone = setup_.humanStone;
+    rec.date = QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd"));
+    const OpeningInfo oi = recognizeOpening(board_.history());
+    if (oi.valid)
+        rec.opening = oi.label();
+    for (const Move &m : board_.history())
+        rec.moves.push_back(m);
+    for (const QVector<Move> &var : variations_) {
+        std::vector<Move> line;
+        for (const Move &m : var)
+            line.push_back(m);
+        rec.variations.push_back(line);
+    }
+    const QString lower = path.toLower();
+    if (lower.endsWith(QStringLiteral(".sgf")) || lower.endsWith(QStringLiteral(".json"))) {
+        QFile file(path);
+        if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+            QMessageBox::warning(this, tr("保存失败"), tr("无法写入文件：%1").arg(path));
+            return;
+        }
+        file.write((lower.endsWith(QStringLiteral(".sgf")) ? toSgfWithVariations(rec) : toJson(rec)).toUtf8());
+        file.close();
+        statusBar()->showMessage(tr("棋谱已保存：%1").arg(QDir::toNativeSeparators(path)), 5000);
+        return;
+    }
     QFile file(path);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
         QMessageBox::warning(this, tr("保存失败"), tr("无法写入文件：%1").arg(path));
