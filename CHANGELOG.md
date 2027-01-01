@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.3.7
+- 拆分复盘/变招/棋谱加载逻辑到 mainwindow_review.cpp
+- 拆分分析面板逻辑到 mainwindow_analysis.cpp
+- 拆分局面对局流程到 mainwindow_game.cpp
+- 禁手改为带状态记忆化的递归判定，移除固定深度截断；单盘扫描仍约 1ms
+- 全量测试通过
+
 ## v1.3.6
 - 棋谱树持久化：保存/载入 SGF 与 JSON 变招分支
 - 复盘新增“切换变招…”（Ctrl+B），可载入已保存的分支并切换主变化/变招

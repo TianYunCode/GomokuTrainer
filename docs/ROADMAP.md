@@ -1,6 +1,6 @@
 # 剩余工作清单
 
-当前版本 v1.3.6 已实现：自由/连珠、禁手提示、指定开局、三手交换、Swap2、五手两打、Soosorv-8、SGF/JSON 变招、26 种开局识别、
+当前版本 v1.3.7 已实现：自由/连珠、禁手提示、指定开局、三手交换、Swap2、五手两打、Soosorv-8、SGF/JSON 变招、26 种开局识别、
 分析（YXNBEST）、复盘翻手、变招快照、引擎对战/循环赛、统计扩展、棋盘样式、
 Rapfi 线程/哈希、ponder、STOP、英文界面、CI 发布。
 
@@ -10,9 +10,8 @@ Rapfi 线程/哈希、ponder、STOP、英文界面、CI 发布。
 2. Swap2：人类执白的三项选择已实现；引擎作为第二手时默认“继续执白”，引擎作为先手且对手选择加两子后默认“不换色”。
    如需引擎自主换色/加两子，需扩展引擎侧决策协议。
 3. Soosorv-8：两次换色、1–8 候选声明、候选点选择与棋盘重放已实现；引擎执黑时使用本地启发式候选。
-4. 连珠三三/四四：当前 isForbiddenBlackMove 的递归上限为 2，未覆盖全部 RIF 递归假三场景；
-   需要在保证禁手扫描性能的前提下做深度/记忆化改造。
+4. 连珠三三/四四：已改为带状态记忆化的递归判定（深度上限为棋盘容量，不再固定截断）；性能测试约 1ms/盘。
 5. 棋谱树：变招已写入 SGF 分支与 JSON variations，并可用“复盘 → 切换变招…”（Ctrl+B）在已载入棋谱中切换；
    更复杂的可视化树形导航仍可增强。
-6. 主窗口拆分：已将统计、棋谱保存、视图设置移到 mainwindow_settings.cpp；
-   GameController / AnalysisPanel / ReviewController 仍未拆分。
+6. 主窗口拆分：已将统计/保存/视图设置移到 mainwindow_settings.cpp，复盘/变招移到 mainwindow_review.cpp，
+   分析面板移到 mainwindow_analysis.cpp，对局流程移到 mainwindow_game.cpp；GameController 类仍未独立。

@@ -2,6 +2,8 @@
 
 #include <QObject>
 
+#include <unordered_map>
+
 namespace gomoku {
 
 QString stoneName(Stone s)
@@ -174,21 +176,42 @@ int countFours(const Grid &g, int x, int y)
     return fours;
 }
 
-int countThrees(const Grid &g, int x, int y, int depth);
+struct FoulMemo {
+    std::unordered_map<unsigned long long, bool> values;
+};
 
-// 递归判定深度：越深越能覆盖“假三 / 禁手点形成的三”的嵌套情况。
-// 4 层在空盘扫描上仍远低于性能上限（见 test_stress::forbiddenScanPerformance）。
-constexpr int kMaxFoulSearchDepth = 4;
-
-bool isFoulAt(const Grid &g, int x, int y, int depth)
+unsigned long long gridKey(const Grid &g, int x, int y)
 {
+    unsigned long long h = 1469598103934665603ULL;
+    for (Stone s : g.cells) {
+        h ^= static_cast<unsigned char>(s);
+        h *= 1099511628211ULL;
+    }
+    h ^= static_cast<unsigned long long>(x + 1);
+    h *= 1099511628211ULL;
+    h ^= static_cast<unsigned long long>(y + 1);
+    h *= 1099511628211ULL;
+    return h;
+}
+
+int countThrees(const Grid &g, int x, int y, FoulMemo &memo, int depth);
+
+bool isFoulAt(const Grid &g, int x, int y, FoulMemo &memo, int depth)
+{
+    const unsigned long long key = gridKey(g, x, y);
+    const auto found = memo.values.find(key);
+    if (found != memo.values.end())
+        return found->second;
+
+    bool result = false;
     if (hasOverlineAt(g, x, y))
-        return true;
-    if (countFours(g, x, y) >= 2)
-        return true;
-    if (depth < kMaxFoulSearchDepth && countThrees(g, x, y, depth + 1) >= 2)
-        return true;
-    return false;
+        result = true;
+    else if (countFours(g, x, y) >= 2)
+        result = true;
+    else if (depth < g.n * g.n && countThrees(g, x, y, memo, depth + 1) >= 2)
+        result = true;
+    memo.values[key] = result;
+    return result;
 }
 
 bool isStraightFourInDir(const Grid &g, int x, int y, int dx, int dy, int px, int py)
@@ -197,7 +220,7 @@ bool isStraightFourInDir(const Grid &g, int x, int y, int dx, int dy, int px, in
 }
 
 // x,y 为已落下的黑子；数出各方向上「活三」的数量。
-int countThrees(const Grid &g, int x, int y, int depth)
+int countThrees(const Grid &g, int x, int y, FoulMemo &memo, int depth)
 {
     int threes = 0;
     for (int d = 0; d < 4; ++d) {
@@ -215,7 +238,7 @@ int countThrees(const Grid &g, int x, int y, int depth)
             g.set(ex, ey, Stone::Black);
             if (!hasOverlineAt(g, ex, ey)
                 && isStraightFourInDir(g, ex, ey, dx, dy, x, y)
-                && !isFoulAt(g, ex, ey, depth)) {
+                && !isFoulAt(g, ex, ey, memo, depth)) {
                 found = true;
             }
             g.set(ex, ey, Stone::Empty);
@@ -279,7 +302,8 @@ bool isForbiddenBlackMove(const Board &b, int x, int y, QString *reason)
             *reason = QObject::tr("四四禁手（同时形成两个四）");
         return true;
     }
-    if (countThrees(g, x, y, 0) >= 2) {
+    FoulMemo memo;
+    if (countThrees(g, x, y, memo, 0) >= 2) {
         if (reason)
             *reason = QObject::tr("三三禁手（同时形成两个活三）");
         return true;
