@@ -1,4 +1,4 @@
-# 五子棋训练器（GomokuTrainer）v1.3.3
+# 五子棋训练器（GomokuTrainer）v1.3.4
 
 Qt 6 / C++17 编写的人机对弈五子棋训练工具，AI 使用现成的 Gomocup（pbrain）引擎
 （Rapfi、Yixin2018、Tito2014、PentaZen2021、Pela2023、HForbid、HGarden、Hewer12、RenjuSolver）。
@@ -27,7 +27,11 @@ Qt 6 / C++17 编写的人机对弈五子棋训练工具，AI 使用现成的 Gom
 ## 运行
 
 直接运行打包版：../GomokuTrainer-win64/GomokuTrainer.exe，
-或运行安装包 GomokuTrainer_Setup_1.3.3.exe（Inno Setup，开始菜单 / 可选桌面快捷方式）。
+或运行安装包 GomokuTrainer_Setup_1.3.4.exe（Inno Setup，开始菜单 / 可选桌面快捷方式）。
+
+## v1.3.4 新增
+- 五手两打 / RIF 开局（连珠）：前三手定式 → 选择执子 → 黑方双候选 → 白方二选一
+- 英文翻译补齐到 260 条，UI 测试扩充到 10 项
 
 ## v1.3.3 新增
 - Swap2 开局（自由规则）：前三手自动摆出，人类执白可在“继续执白 / 换色 / 加两子”之间选择

@@ -29,6 +29,7 @@ struct GameSetup {
     int engineHashMb = 256;       // 哈希内存（MB，Rapfi/INFO max_memory）
     bool ponder = false;          // 后台思考（Rapfi）
     bool swap2 = false;           // Swap2 开局（自由规则）
+    bool rifOpening = false;      // RIF 开局 / 五手两打（连珠）
 };
 
 class SetupDialog : public QDialog {
@@ -65,6 +66,7 @@ private:
     QSpinBox *hashBox_ = nullptr;
     QCheckBox *ponderBox_ = nullptr;
     QCheckBox *swap2Box_ = nullptr;
+    QCheckBox *rifOpeningBox_ = nullptr;
 
     QVector<EngineEntry> engines_;
 };

@@ -757,6 +757,54 @@ Variations:
         <source>Swap2：再落一子黑棋</source>
         <translation>Swap2: now place one Black stone</translation>
     </message>
+    <message>
+        <source>五手两打：选择执子</source>
+        <translation>Five-move double: choose sides</translation>
+    </message>
+    <message>
+        <source>前三手已摆好。请选择你在本局执黑还是执白：</source>
+        <translation>The first three moves are set. Choose whether you play Black or White:</translation>
+    </message>
+    <message>
+        <source>我执黑</source>
+        <translation>I play Black</translation>
+    </message>
+    <message>
+        <source>我执白</source>
+        <translation>I play White</translation>
+    </message>
+    <message>
+        <source>五手两打：请选择两个不同的第 5 手候选点（黑棋）</source>
+        <translation>Five-move double: select two distinct 5th-move proposals (Black)</translation>
+    </message>
+    <message>
+        <source>禁手点，不能作为第 5 手候选</source>
+        <translation>Forbidden point; cannot be a 5th-move proposal</translation>
+    </message>
+    <message>
+        <source>候选点不能重复</source>
+        <translation>Proposal points must be distinct</translation>
+    </message>
+    <message>
+        <source>五手两打：已选 %1 / 2 个候选点</source>
+        <translation>Five-move double: %1 / 2 proposals selected</translation>
+    </message>
+    <message>
+        <source>五手两打：白方二选一</source>
+        <translation>Five-move double: White chooses one</translation>
+    </message>
+    <message>
+        <source>黑方提出两个第 5 手候选，请选择保留哪一点：</source>
+        <translation>Black offers two 5th-move proposals. Choose which one to keep:</translation>
+    </message>
+    <message>
+        <source>候选 1：%1</source>
+        <translation>Proposal 1: %1</translation>
+    </message>
+    <message>
+        <source>候选 2：%1</source>
+        <translation>Proposal 2: %1</translation>
+    </message>
 </context>
 <context>
     <name>gomoku::MatchDialog</name>
@@ -1030,6 +1078,10 @@ Variations:
     <message>
         <source>Swap2 开局（自由规则；前三手后可选下/换色/加两子）</source>
         <translation>Swap2 opening (free-style; after 3 moves choose play / swap / add two stones)</translation>
+    </message>
+    <message>
+        <source>五手两打 / RIF 开局（连珠；26 定式 → 换色 → 双第五手二选一）</source>
+        <translation>Five-move double / RIF opening (Renju; 26 patterns -&gt; color choice -&gt; choose 1 of 2 fifth moves)</translation>
     </message>
 </context>
 </TS>

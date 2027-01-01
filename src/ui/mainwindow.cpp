@@ -419,6 +419,8 @@ bool MainWindow::playHumanMove(int x, int y)
 {
     if (swap2Adding_)
         return placeSwap2AddedStone(x, y);
+    if (rifProposing_)
+        return placeRifProposal(x, y);
     if (!isHumanTurn() || thinking_)
         return false;
     if (!board_.isEmpty(x, y))
@@ -501,6 +503,11 @@ void MainWindow::beginGame(const GameSetup &setup)
     swap2Asked_ = false;
     swap2Adding_ = false;
     swap2Added_ = 0;
+    rifOpening_ = setup_.rifOpening && setup_.rule == RuleSet::Renju;
+    rifAsked_ = false;
+    rifProposing_ = false;
+    rifProposals_.clear();
+    rifWhiteChoice_ = -1;
 
     boardWidget_->setBoard(&board_);
     boardWidget_->setHumanStone(setup_.humanStone);
@@ -525,9 +532,9 @@ void MainWindow::beginGame(const GameSetup &setup)
     engine_->setOptions(engineOptions());
     engineLabel_->setText(tr("引擎：%1").arg(EngineRegistry::displayNameFor(setup_.engineExe)));
 
-    // 指定开局（连珠 / Swap2）：自动摆出前三手（黑1中心、白2、黑3）
-    const int autoOpening = (swap2_ && setup_.openingIndex < 0) ? 3 : setup_.openingIndex;
-    if ((setup_.rule == RuleSet::Renju || swap2_) && autoOpening >= 0
+    // 指定开局（连珠 / Swap2 / 五手两打）：自动摆出前三手（黑1中心、白2、黑3）
+    const int autoOpening = ((swap2_ || rifOpening_) && setup_.openingIndex < 0) ? 3 : setup_.openingIndex;
+    if ((setup_.rule == RuleSet::Renju || swap2_ || rifOpening_) && autoOpening >= 0
         && autoOpening < static_cast<int>(allOpenings().size())) {
         const OpeningDef &d = allOpenings()[static_cast<size_t>(autoOpening)];
         board_.place(7, 7, Stone::Black);
@@ -544,7 +551,10 @@ void MainWindow::beginGame(const GameSetup &setup)
                                                                         : tr("你执白后行"))
                                  .arg(setup_.timeoutMs));
 
-    if (swap2_ && board_.moveCount() == 3 && setup_.humanStone == Stone::White) {
+    if (rifOpening_ && board_.moveCount() == 3 && setup_.humanStone == Stone::White) {
+        boardWidget_->setInteractive(false);
+        QTimer::singleShot(0, this, [this] { askRifColorChoice(); });
+    } else if (swap2_ && board_.moveCount() == 3 && setup_.humanStone == Stone::White) {
         boardWidget_->setInteractive(false);
         QTimer::singleShot(0, this, [this] { askSwap2Choice(); });
     } else if (isHumanTurn()) {
@@ -1382,3 +1392,160 @@ void MainWindow::closeEvent(QCloseEvent *event)
     humanTimer_->stop();
     QMainWindow::closeEvent(event);
 }
+
+
+void MainWindow::askRifColorChoice()
+{
+    if (gameOver_ || reviewing_ || !rifOpening_ || rifAsked_ || board_.moveCount() != 3)
+        return;
+    rifAsked_ = true;
+    QMessageBox box(this);
+    box.setWindowTitle(tr("五手两打：选择执子"));
+    box.setText(tr("前三手已摆好。请选择你在本局执黑还是执白："));
+    QPushButton *blackBtn = box.addButton(tr("我执黑"), QMessageBox::AcceptRole);
+    QPushButton *whiteBtn = box.addButton(tr("我执白"), QMessageBox::ActionRole);
+    box.addButton(QMessageBox::Cancel);
+    box.exec();
+    QPushButton *clicked = qobject_cast<QPushButton *>(box.clickedButton());
+    setup_.humanStone = (clicked == whiteBtn) ? Stone::White : Stone::Black;
+    boardWidget_->setHumanStone(setup_.humanStone);
+    engine_->abort();
+    engineSynced_ = false;
+    updateWindowTitle();
+    updateStatusUi();
+    if (isHumanTurn()) {
+        boardWidget_->setInteractive(true);
+        startHumanClock();
+    } else {
+        askEngineMove();
+    }
+    QTimer::singleShot(0, this, [this] { checkRifStage(); });
+}
+
+QVector<QPoint> MainWindow::suggestRifProposals()
+{
+    QVector<QPoint> candidates;
+    if (board_.moveCount() < 4)
+        return candidates;
+    const QPoint last = board_.lastPoint();
+    const int n = board_.size();
+    for (int dy = -2; dy <= 2 && candidates.size() < 6; ++dy) {
+        for (int dx = -2; dx <= 2 && candidates.size() < 6; ++dx) {
+            if (dx == 0 && dy == 0)
+                continue;
+            const int x = last.x() + dx;
+            const int y = last.y() + dy;
+            if (!board_.isEmpty(x, y))
+                continue;
+            Board probe = board_;
+            probe.place(x, y, Stone::Black);
+            if (judgeMove(probe, x, y, RuleSet::Renju).forbidden)
+                continue;
+            candidates.append(QPoint(x, y));
+        }
+    }
+    return candidates;
+}
+
+void MainWindow::checkRifStage()
+{
+    if (!rifOpening_ || gameOver_ || reviewing_ || board_.moveCount() != 4)
+        return;
+    if (setup_.humanStone == Stone::Black) {
+        rifProposing_ = true;
+        stopHumanClock();
+        boardWidget_->setInteractive(true);
+        statusBar()->showMessage(tr("五手两打：请选择两个不同的第 5 手候选点（黑棋）"));
+    } else {
+        QTimer::singleShot(1000, this, [this] {
+            if (!rifOpening_ || gameOver_ || reviewing_ || board_.moveCount() != 4)
+                return;
+            const QVector<QPoint> candidates = suggestRifProposals();
+            if (candidates.size() < 2)
+                return;
+            rifProposals_.clear();
+            rifProposals_.append(candidates.at(0));
+            rifProposals_.append(candidates.at(1));
+            chooseRifProposal(-1);
+        });
+    }
+}
+
+bool MainWindow::placeRifProposal(int x, int y)
+{
+    if (!rifProposing_ || !board_.isEmpty(x, y))
+        return false;
+    Board probe = board_;
+    probe.place(x, y, Stone::Black);
+    if (judgeMove(probe, x, y, RuleSet::Renju).forbidden) {
+        statusBar()->showMessage(tr("禁手点，不能作为第 5 手候选"), 3000);
+        return false;
+    }
+    if (!rifProposals_.isEmpty() && rifProposals_.contains(QPoint(x, y))) {
+        statusBar()->showMessage(tr("候选点不能重复"), 3000);
+        return false;
+    }
+    rifProposals_.append(QPoint(x, y));
+    std::vector<BoardWidget::Candidate> marks;
+    for (int i = 0; i < rifProposals_.size(); ++i) {
+        const QPoint &pt = rifProposals_.at(i);
+        marks.push_back(BoardWidget::Candidate{pt.x(), pt.y(), i + 1, 0});
+    }
+    boardWidget_->setCandidates(marks);
+    statusBar()->showMessage(tr("五手两打：已选 %1 / 2 个候选点").arg(rifProposals_.size()));
+    if (rifProposals_.size() < 2)
+        return true;
+    rifProposing_ = false;
+    chooseRifProposal(-1);
+    return true;
+}
+
+void MainWindow::chooseRifProposal(int index)
+{
+    if (rifProposals_.size() < 2)
+        return;
+    if (index < 0) {
+        QMessageBox box(this);
+        box.setWindowTitle(tr("五手两打：白方二选一"));
+        box.setText(tr("黑方提出两个第 5 手候选，请选择保留哪一点："));
+        QPushButton *first = box.addButton(tr("候选 1：%1").arg(coordText(rifProposals_.at(0).x(), rifProposals_.at(0).y())),
+                                           QMessageBox::ActionRole);
+        QPushButton *second = box.addButton(tr("候选 2：%1").arg(coordText(rifProposals_.at(1).x(), rifProposals_.at(1).y())),
+                                            QMessageBox::ActionRole);
+        box.addButton(QMessageBox::Cancel);
+        box.exec();
+        QPushButton *clicked = qobject_cast<QPushButton *>(box.clickedButton());
+        index = (clicked == second) ? 1 : 0;
+        if (clicked != first && clicked != second) {
+            rifProposals_.clear();
+            boardWidget_->setCandidates({});
+            boardWidget_->setInteractive(true);
+            return;
+        }
+    }
+    const QPoint chosen = rifProposals_.at(index);
+    const QPoint rejected = rifProposals_.at(1 - index);
+    Q_UNUSED(rejected);
+    rifWhiteChoice_ = index;
+    rifProposals_.clear();
+    boardWidget_->setCandidates({});
+    if (!placeMove(chosen.x(), chosen.y(), Stone::Black)) {
+        finishRifOpening();
+        return;
+    }
+    if (gameOver_)
+        return;
+    finishRifOpening();
+}
+
+void MainWindow::finishRifOpening()
+{
+    rifProposing_ = false;
+    boardWidget_->setInteractive(isHumanTurn());
+    updateStatusUi();
+    if (isHumanTurn())
+        startHumanClock();
+    else
+        askEngineMove();
+}
+

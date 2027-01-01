@@ -85,6 +85,10 @@ private slots:
     void onHumanTimerTick();
     void openMatch();
     void askSwap2Choice();
+    void askRifColorChoice();
+    bool placeRifProposal(int x, int y);
+    void chooseRifProposal(int index);
+    void checkRifStage();
 
 private:
     void buildUi();
@@ -107,6 +111,8 @@ private:
     void stopHumanClock();
     void recordStat(bool humanWon);
     bool placeSwap2AddedStone(int x, int y);
+    void finishRifOpening();
+    QVector<QPoint> suggestRifProposals();
 
     Stone sideToMove() const;
     bool isHumanTurn() const;
@@ -170,6 +176,11 @@ private:
     bool swap2Asked_ = false;
     bool swap2Adding_ = false;
     int swap2Added_ = 0;
+    bool rifOpening_ = false;
+    bool rifAsked_ = false;
+    bool rifProposing_ = false;
+    QVector<QPoint> rifProposals_;
+    int rifWhiteChoice_ = -1;
     QAction *rowBottomAct_ = nullptr;
     QAction *themeAct_ = nullptr;
     QAction *soundAct_ = nullptr;

@@ -27,6 +27,7 @@ private slots:
     void setupDialogRenders();
     void matchDialogRuns();
     void setupDialogSwap2();
+    void setupDialogRifOpening();
 };
 
 static QString pickEngine(const QString &needle)
@@ -235,6 +236,19 @@ void UiTest::setupDialogSwap2()
     QCOMPARE(dialog.setup().swap2, true);
     QCOMPARE(dialog.setup().rule, RuleSet::FreeStyle);
     QCOMPARE(dialog.setup().humanStone, Stone::White);
+}
+
+void UiTest::setupDialogRifOpening()
+{
+    SetupDialog dialog;
+    GameSetup s;
+    s.rule = RuleSet::Renju;
+    s.humanStone = Stone::Black;
+    s.engineExe = pickEngine(QStringLiteral("HForbid"));
+    s.rifOpening = true;
+    dialog.setSetup(s);
+    QCOMPARE(dialog.setup().rifOpening, true);
+    QCOMPARE(dialog.setup().rule, RuleSet::Renju);
 }
 
 QTEST_MAIN(UiTest)
