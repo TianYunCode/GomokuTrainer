@@ -461,6 +461,9 @@ bool MainWindow::playHumanMove(int x, int y)
         return false;
     if (gameOver_)
         return true;
+    if ((rifOpening_ && board_.moveCount() == 4)
+        || (soosorv8_ && board_.moveCount() == 4))
+        return true;
     askEngineMove();
     return true;
 }
@@ -709,6 +712,8 @@ void MainWindow::chooseRifProposal(int index)
 {
     if (rifProposals_.size() < 2)
         return;
+    if (index < 0 && setup_.humanStone == Stone::Black)
+        index = 0;
     if (index < 0) {
         QMessageBox box(this);
         box.setWindowTitle(tr("五手两打：白方二选一"));
@@ -773,19 +778,47 @@ void MainWindow::askSoosorvFirstSwap()
     engine_->abort();
     engineSynced_ = false;
     updateWindowTitle();
-    updateStatusUi();
-    if (isHumanTurn()) {
+    proceedSoosorvAfterFirstSwap();
+}
+
+void MainWindow::proceedSoosorvAfterFirstSwap()
+{
+    if (gameOver_ || reviewing_ || !soosorv8_)
+        return;
+    if (setup_.humanStone == Stone::White) {
+        bool ok = false;
+        const int n = QInputDialog::getInt(this, tr("Soosorv-8：声明候选数"),
+                                           tr("请声明第 5 手候选数量（1–8）："), 2, 1, 8, 1, &ok);
+        if (!ok)
+            return;
+        soosorvN_ = n;
         boardWidget_->setInteractive(true);
+        updateStatusUi();
         startHumanClock();
+        statusBar()->showMessage(tr("Soosorv-8：请下白方第 4 手"));
     } else {
+        soosorvN_ = 2;
         askEngineMove();
     }
-    QTimer::singleShot(0, this, [this] { checkSoosorvStage(); });
+}
+
+void MainWindow::checkSoosorvStage()
+{
+    if (!soosorv8_ || gameOver_ || reviewing_ || soosorvDone_)
+        return;
+    if (board_.moveCount() == 4 && !soosorvSecondAsked_) {
+        if (setup_.humanStone == Stone::Black) {
+            askSoosorvSecondSwap();
+        } else {
+            soosorvSecondAsked_ = true;
+            startSoosorvProposals();
+        }
+    }
 }
 
 void MainWindow::askSoosorvSecondSwap()
 {
-    if (gameOver_ || reviewing_ || !soosorv8_ || soosorvSecondAsked_ || soosorvOfferCount_ != 1)
+    if (gameOver_ || reviewing_ || !soosorv8_ || soosorvSecondAsked_ || board_.moveCount() != 4)
         return;
     soosorvSecondAsked_ = true;
     QMessageBox box(this);
@@ -801,61 +834,25 @@ void MainWindow::askSoosorvSecondSwap()
     engine_->abort();
     engineSynced_ = false;
     updateWindowTitle();
-    updateStatusUi();
-    QTimer::singleShot(0, this, [this] { checkSoosorvStage(); });
+    startSoosorvProposals();
 }
 
-void MainWindow::rebuildSoosorvBoard()
+void MainWindow::startSoosorvProposals()
 {
-    board_.reset();
-    for (int i = 0; i < soosorvOfferCount_; ++i)
-        board_.place(soosorvOfferPoints_.at(i).x(), soosorvOfferPoints_.at(i).y(), soosorvOfferStones_.at(i));
-    updateMoveList();
-    updateStatusUi();
-    refreshForbiddenHints();
-}
-
-void MainWindow::checkSoosorvStage()
-{
-    if (!soosorv8_ || gameOver_ || reviewing_ || soosorvDone_)
+    if (gameOver_ || reviewing_ || !soosorv8_)
         return;
-    if (soosorvOfferCount_ == 0 && board_.moveCount() == 4) {
-        const Move &w4 = board_.history().back();
-        soosorvOfferPoints_.clear();
-        soosorvOfferStones_.clear();
-        for (const Move &m : board_.history()) {
-            soosorvOfferPoints_.append(QPoint(m.x, m.y));
-            soosorvOfferStones_.append(m.stone);
-        }
-        soosorvOfferCount_ = 4;
-        Q_UNUSED(w4);
-        askSoosorvSecondSwap();
-        return;
-    }
-    if (soosorvOfferCount_ == 1 && soosorvN_ <= 0) {
-        if (setup_.humanStone == Stone::White) {
-            bool ok = false;
-            const int n = QInputDialog::getInt(this, tr("Soosorv-8：声明候选数"),
-                                               tr("请声明第 5 手候选数量（1–8）："), 2, 1, 8, 1, &ok);
-            if (!ok)
+    if (setup_.humanStone == Stone::Black) {
+        soosorvProposing_ = true;
+        stopHumanClock();
+        boardWidget_->setInteractive(true);
+        updateStatusUi();
+        statusBar()->showMessage(tr("Soosorv-8：请点选 %1 个不同的第 5 手候选点").arg(soosorvN_));
+    } else {
+        QTimer::singleShot(300, this, [this] {
+            if (!soosorv8_ || gameOver_ || reviewing_)
                 return;
-            soosorvN_ = n;
-        } else {
-            soosorvN_ = 2;
-        }
-        QTimer::singleShot(300, this, [this] { checkSoosorvStage(); });
-        return;
-    }
-    if (soosorvOfferCount_ >= 5 && soosorvProposals_.isEmpty()) {
-        if (setup_.humanStone == Stone::Black) {
-            soosorvProposing_ = true;
-            stopHumanClock();
-            boardWidget_->setInteractive(true);
-            statusBar()->showMessage(tr("Soosorv-8：请点选 %1 个不同的第 5 手候选点").arg(soosorvN_));
-        } else {
-            soosorvGenerating_ = true;
-            QTimer::singleShot(300, this, [this] { finishSoosorvProposals(); });
-        }
+            finishSoosorvProposals();
+        });
     }
 }
 
@@ -874,10 +871,6 @@ bool MainWindow::placeSoosorvProposal(int x, int y)
         return false;
     }
     soosorvProposals_.append(QPoint(x, y));
-    soosorvOfferPoints_.append(QPoint(x, y));
-    soosorvOfferStones_.append(Stone::Black);
-    soosorvOfferCount_++;
-    rebuildSoosorvBoard();
     std::vector<BoardWidget::Candidate> marks;
     for (int i = 0; i < soosorvProposals_.size(); ++i) {
         const QPoint &pt = soosorvProposals_.at(i);
@@ -895,7 +888,6 @@ bool MainWindow::placeSoosorvProposal(int x, int y)
 
 void MainWindow::finishSoosorvProposals()
 {
-    soosorvGenerating_ = false;
     if (soosorvProposals_.isEmpty()) {
         QVector<QPoint> candidates = suggestRifProposals();
         for (int dx = -3; dx <= 3 && candidates.size() < soosorvN_; ++dx) {
@@ -910,36 +902,34 @@ void MainWindow::finishSoosorvProposals()
                     candidates.append(QPoint(x, y));
             }
         }
-        for (int i = 0; i < candidates.size() && i < soosorvN_; ++i) {
+        for (int i = 0; i < candidates.size() && i < soosorvN_; ++i)
             soosorvProposals_.append(candidates.at(i));
-            soosorvOfferPoints_.append(candidates.at(i));
-            soosorvOfferStones_.append(Stone::Black);
-            soosorvOfferCount_++;
-        }
-        rebuildSoosorvBoard();
     }
     if (soosorvProposals_.isEmpty())
         return;
-    QMessageBox box(this);
-    box.setWindowTitle(tr("Soosorv-8：白方选择第 5 手"));
-    box.setText(tr("请选择保留哪一个黑方第 5 手候选："));
-    std::vector<BoardWidget::Candidate> marks;
-    for (int i = 0; i < soosorvProposals_.size(); ++i) {
-        const QPoint &pt = soosorvProposals_.at(i);
-        marks.push_back(BoardWidget::Candidate{pt.x(), pt.y(), i + 1, 0});
-        box.addButton(tr("候选 %1：%2").arg(i + 1).arg(coordText(pt.x(), pt.y())),
-                      QMessageBox::ActionRole);
-    }
-    box.addButton(QMessageBox::Cancel);
-    boardWidget_->setCandidates(marks);
-    box.exec();
-    QPushButton *clicked = qobject_cast<QPushButton *>(box.clickedButton());
-    int chosen = -1;
-    for (int i = 0; i < soosorvProposals_.size(); ++i) {
-        const QPoint &pt = soosorvProposals_.at(i);
-        if (clicked && clicked->text().contains(coordText(pt.x(), pt.y()))) {
-            chosen = i;
-            break;
+    int chosen = 0;
+    if (setup_.humanStone == Stone::White) {
+        QMessageBox box(this);
+        box.setWindowTitle(tr("Soosorv-8：白方选择第 5 手"));
+        box.setText(tr("请选择保留哪一个黑方第 5 手候选："));
+        QVector<QPushButton *> buttons;
+        std::vector<BoardWidget::Candidate> marks;
+        for (int i = 0; i < soosorvProposals_.size(); ++i) {
+            const QPoint &pt = soosorvProposals_.at(i);
+            marks.push_back(BoardWidget::Candidate{pt.x(), pt.y(), i + 1, 0});
+            QPushButton *btn = box.addButton(tr("候选 %1：%2").arg(i + 1).arg(coordText(pt.x(), pt.y())),
+                                             QMessageBox::ActionRole);
+            buttons.append(btn);
+        }
+        box.addButton(QMessageBox::Cancel);
+        boardWidget_->setCandidates(marks);
+        box.exec();
+        chosen = -1;
+        for (int i = 0; i < buttons.size(); ++i) {
+            if (box.clickedButton() == buttons.at(i)) {
+                chosen = i;
+                break;
+            }
         }
     }
     boardWidget_->setCandidates({});
@@ -948,23 +938,25 @@ void MainWindow::finishSoosorvProposals()
         boardWidget_->setInteractive(true);
         return;
     }
-    soosorvOfferPoints_.resize(5);
-    soosorvOfferStones_.resize(5);
-    soosorvOfferCount_ = 5;
-    soosorvOfferPoints_.append(soosorvProposals_.at(chosen));
-    soosorvOfferStones_.append(Stone::Black);
-    soosorvOfferCount_ = 6;
+    const QPoint chosenPoint = soosorvProposals_.at(chosen);
     soosorvProposals_.clear();
     soosorvDone_ = true;
-    rebuildSoosorvBoard();
+    const std::vector<Move> hist = board_.history();
+    const int baseCount = qMin(4, static_cast<int>(hist.size()));
+    board_.reset();
+    for (int i = 0; i < baseCount; ++i)
+        board_.place(hist[static_cast<size_t>(i)].x, hist[static_cast<size_t>(i)].y,
+                     hist[static_cast<size_t>(i)].stone);
+    board_.place(chosenPoint.x(), chosenPoint.y(), Stone::Black);
+    updateMoveList();
+    updateStatusUi();
+    refreshForbiddenHints();
     boardWidget_->setInteractive(isHumanTurn());
     if (isHumanTurn())
         startHumanClock();
     else
         askEngineMove();
 }
-
-
 
 void MainWindow::openVariation()
 {

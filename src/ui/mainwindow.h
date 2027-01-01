@@ -91,11 +91,12 @@ private slots:
     void chooseRifProposal(int index);
     void checkRifStage();
     void askSoosorvFirstSwap();
+    void proceedSoosorvAfterFirstSwap();
     void askSoosorvSecondSwap();
     void checkSoosorvStage();
+    void startSoosorvProposals();
     bool placeSoosorvProposal(int x, int y);
     void finishSoosorvProposals();
-    void rebuildSoosorvBoard();
 
 private:
     void buildUi();

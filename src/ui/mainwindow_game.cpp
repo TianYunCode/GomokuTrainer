@@ -130,8 +130,14 @@ void MainWindow::beginGame(const GameSetup &setup)
                                  .arg(setup_.timeoutMs));
 
     if (soosorv8_ && board_.moveCount() == 3) {
-        boardWidget_->setInteractive(false);
-        QTimer::singleShot(0, this, [this] { askSoosorvFirstSwap(); });
+        if (setup_.humanStone == Stone::White) {
+            boardWidget_->setInteractive(false);
+            QTimer::singleShot(0, this, [this] { askSoosorvFirstSwap(); });
+        } else {
+            setThinking(true);
+            engineSynced_ = false;
+            askEngineMove();
+        }
     } else if (rifOpening_ && board_.moveCount() == 3 && setup_.humanStone == Stone::White) {
         boardWidget_->setInteractive(false);
         QTimer::singleShot(0, this, [this] { askRifColorChoice(); });
@@ -299,6 +305,14 @@ bool MainWindow::placeMove(int x, int y, Stone stone)
     }
 
     updateStatusUi();
+    if (rifOpening_ || soosorv8_) {
+        QTimer::singleShot(0, this, [this] {
+            if (rifOpening_)
+                checkRifStage();
+            if (soosorv8_)
+                checkSoosorvStage();
+        });
+    }
     // 失误提示：若此前有分析结果，比较人类落子与引擎推荐
     if (stone == setup_.humanStone && setup_.hintCheck && analysisCandidates_.contains(1)) {
         const auto best = analysisCandidates_.value(1);
