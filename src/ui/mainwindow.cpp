@@ -417,6 +417,8 @@ void MainWindow::startGame(const GameSetup &setup)
 
 bool MainWindow::playHumanMove(int x, int y)
 {
+    if (swap2Adding_)
+        return placeSwap2AddedStone(x, y);
     if (!isHumanTurn() || thinking_)
         return false;
     if (!board_.isEmpty(x, y))
@@ -495,6 +497,10 @@ void MainWindow::beginGame(const GameSetup &setup)
     humanLimitMs_ = setup_.humanMoveLimitMs;
     swapRule_ = setup_.swapRule;
     swapAsked_ = false;
+    swap2_ = setup_.swap2 && setup_.rule == RuleSet::FreeStyle;
+    swap2Asked_ = false;
+    swap2Adding_ = false;
+    swap2Added_ = 0;
 
     boardWidget_->setBoard(&board_);
     boardWidget_->setHumanStone(setup_.humanStone);
@@ -519,10 +525,11 @@ void MainWindow::beginGame(const GameSetup &setup)
     engine_->setOptions(engineOptions());
     engineLabel_->setText(tr("引擎：%1").arg(EngineRegistry::displayNameFor(setup_.engineExe)));
 
-    // 指定开局（连珠）：自动摆出前三手（黑1中心、白2、黑3）
-    if (setup_.rule == RuleSet::Renju && setup_.openingIndex >= 0
-        && setup_.openingIndex < static_cast<int>(allOpenings().size())) {
-        const OpeningDef &d = allOpenings()[static_cast<size_t>(setup_.openingIndex)];
+    // 指定开局（连珠 / Swap2）：自动摆出前三手（黑1中心、白2、黑3）
+    const int autoOpening = (swap2_ && setup_.openingIndex < 0) ? 3 : setup_.openingIndex;
+    if ((setup_.rule == RuleSet::Renju || swap2_) && autoOpening >= 0
+        && autoOpening < static_cast<int>(allOpenings().size())) {
+        const OpeningDef &d = allOpenings()[static_cast<size_t>(autoOpening)];
         board_.place(7, 7, Stone::Black);
         board_.place(7 + 1, 7 + (d.direct ? 0 : -1), Stone::White);
         board_.place(7 + d.dx, 7 + d.dy, Stone::Black);
@@ -537,7 +544,10 @@ void MainWindow::beginGame(const GameSetup &setup)
                                                                         : tr("你执白后行"))
                                  .arg(setup_.timeoutMs));
 
-    if (isHumanTurn()) {
+    if (swap2_ && board_.moveCount() == 3 && setup_.humanStone == Stone::White) {
+        boardWidget_->setInteractive(false);
+        QTimer::singleShot(0, this, [this] { askSwap2Choice(); });
+    } else if (isHumanTurn()) {
         boardWidget_->setInteractive(true);
         updateStatusUi();
         startHumanClock();
@@ -547,6 +557,73 @@ void MainWindow::beginGame(const GameSetup &setup)
         askEngineMove();
     }
     refreshForbiddenHints();
+}
+
+void MainWindow::askSwap2Choice()
+{
+    if (gameOver_ || reviewing_ || !swap2_ || swap2Asked_ || board_.moveCount() != 3)
+        return;
+    swap2Asked_ = true;
+    QMessageBox box(this);
+    box.setWindowTitle(tr("Swap2 开局"));
+    box.setText(tr("前三手已摆好。请选择你的开局决策："));
+    QPushButton *playBtn = box.addButton(tr("继续执白（下第四手）"), QMessageBox::AcceptRole);
+    QPushButton *swapBtn = box.addButton(tr("换色（改为执黑）"), QMessageBox::ActionRole);
+    QPushButton *twoBtn = box.addButton(tr("加两子（白、黑各一）"), QMessageBox::ActionRole);
+    box.addButton(QMessageBox::Cancel);
+    box.exec();
+    QPushButton *clicked = qobject_cast<QPushButton *>(box.clickedButton());
+    if (clicked == playBtn) {
+        boardWidget_->setInteractive(true);
+        updateStatusUi();
+        startHumanClock();
+        return;
+    }
+    if (clicked == swapBtn) {
+        setup_.humanStone = Stone::Black;
+        boardWidget_->setHumanStone(Stone::Black);
+        engine_->abort();
+        engineSynced_ = false;
+        boardWidget_->setInteractive(false);
+        updateWindowTitle();
+        updateStatusUi();
+        askEngineMove();
+        return;
+    }
+    if (clicked == twoBtn) {
+        swap2Adding_ = true;
+        swap2Added_ = 0;
+        stopHumanClock();
+        statusBar()->showMessage(tr("Swap2：请依次落两子（先白后黑）"));
+        boardWidget_->setInteractive(true);
+        updateStatusUi();
+        return;
+    }
+    boardWidget_->setInteractive(true);
+    updateStatusUi();
+}
+
+bool MainWindow::placeSwap2AddedStone(int x, int y)
+{
+    if (!swap2Adding_ || swap2Added_ < 0 || swap2Added_ > 1 || !board_.isEmpty(x, y))
+        return false;
+    const Stone stone = (swap2Added_ == 0) ? Stone::White : Stone::Black;
+    if (!placeMove(x, y, stone))
+        return false;
+    if (gameOver_) {
+        swap2Adding_ = false;
+        return true;
+    }
+    ++swap2Added_;
+    if (swap2Added_ == 1) {
+        statusBar()->showMessage(tr("Swap2：再落一子黑棋"));
+    } else {
+        swap2Adding_ = false;
+        boardWidget_->setInteractive(true);
+        updateStatusUi();
+        startHumanClock();
+    }
+    return true;
 }
 
 EngineOptions MainWindow::engineOptions() const
@@ -577,6 +654,10 @@ void MainWindow::onPointClicked(int x, int y)
 {
     if (reviewing_) {
         createVariation(x, y);
+        return;
+    }
+    if (swap2Adding_) {
+        placeSwap2AddedStone(x, y);
         return;
     }
     playHumanMove(x, y);
@@ -641,7 +722,7 @@ bool MainWindow::placeMove(int x, int y, Stone stone)
         analysisTable_->setRowCount(0);
         boardWidget_->setCandidates({});
     }
-    if (setup_.analysisEnabled && !gameOver_ && !reviewing_) {
+    if (setup_.analysisEnabled && !gameOver_ && !reviewing_ && !swap2Adding_) {
         QTimer::singleShot(250, this, [this] {
             if (!gameOver_ && !thinking_ && !reviewing_)
                 analyzePosition();
@@ -931,7 +1012,7 @@ void MainWindow::updateStatusUi()
     detailLabel_->setText(detail);
 
     // 三手交换：人类执白时，前三手后询问是否交换执子
-    if (swapRule_ && !swapAsked_ && setup_.rule == RuleSet::Renju
+    if (swapRule_ && !swap2_ && !swapAsked_ && setup_.rule == RuleSet::Renju
         && setup_.humanStone == Stone::White && board_.moveCount() == 3 && isHumanTurn()) {
         swapAsked_ = true;
         QTimer::singleShot(0, this, [this] {

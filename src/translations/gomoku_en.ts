@@ -729,6 +729,34 @@ Variations:
         <source>变招 %1：</source>
         <translation>Variation %1:</translation>
     </message>
+    <message>
+        <source>Swap2 开局</source>
+        <translation>Swap2 opening</translation>
+    </message>
+    <message>
+        <source>前三手已摆好。请选择你的开局决策：</source>
+        <translation>The first three moves are set. Choose your opening decision:</translation>
+    </message>
+    <message>
+        <source>继续执白（下第四手）</source>
+        <translation>Keep White (play the 4th move)</translation>
+    </message>
+    <message>
+        <source>换色（改为执黑）</source>
+        <translation>Swap colors (take Black)</translation>
+    </message>
+    <message>
+        <source>加两子（白、黑各一）</source>
+        <translation>Add two stones (one White, one Black)</translation>
+    </message>
+    <message>
+        <source>Swap2：请依次落两子（先白后黑）</source>
+        <translation>Swap2: place two stones in order (White then Black)</translation>
+    </message>
+    <message>
+        <source>Swap2：再落一子黑棋</source>
+        <translation>Swap2: now place one Black stone</translation>
+    </message>
 </context>
 <context>
     <name>gomoku::MatchDialog</name>
@@ -998,6 +1026,10 @@ Variations:
     <message>
         <source>后台思考（ponder，仅 Rapfi 支持）</source>
         <translation>Ponder (background thinking, Rapfi only)</translation>
+    </message>
+    <message>
+        <source>Swap2 开局（自由规则；前三手后可选下/换色/加两子）</source>
+        <translation>Swap2 opening (free-style; after 3 moves choose play / swap / add two stones)</translation>
     </message>
 </context>
 </TS>

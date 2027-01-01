@@ -84,6 +84,7 @@ private slots:
     void setLanguage(const QString &code);
     void onHumanTimerTick();
     void openMatch();
+    void askSwap2Choice();
 
 private:
     void buildUi();
@@ -105,6 +106,7 @@ private:
     void startHumanClock();
     void stopHumanClock();
     void recordStat(bool humanWon);
+    bool placeSwap2AddedStone(int x, int y);
 
     Stone sideToMove() const;
     bool isHumanTurn() const;
@@ -164,6 +166,10 @@ private:
     bool protocolLog_ = false;
     bool swapRule_ = false;
     bool swapAsked_ = false;
+    bool swap2_ = false;
+    bool swap2Asked_ = false;
+    bool swap2Adding_ = false;
+    int swap2Added_ = 0;
     QAction *rowBottomAct_ = nullptr;
     QAction *themeAct_ = nullptr;
     QAction *soundAct_ = nullptr;

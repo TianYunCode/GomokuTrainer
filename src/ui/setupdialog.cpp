@@ -102,6 +102,8 @@ SetupDialog::SetupDialog(QWidget *parent)
     form->addRow(tr("引擎哈希内存:"), hashBox_);
     ponderBox_ = new QCheckBox(tr("后台思考（ponder，仅 Rapfi 支持）"), optionsBox);
     form->addRow(QString(), ponderBox_);
+    swap2Box_ = new QCheckBox(tr("Swap2 开局（自由规则；前三手后可选下/换色/加两子）"), optionsBox);
+    form->addRow(QString(), swap2Box_);
     root->addWidget(optionsBox);
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
@@ -168,6 +170,7 @@ void SetupDialog::setSetup(const GameSetup &setup)
     threadBox_->setValue(setup.engineThreads);
     hashBox_->setValue(setup.engineHashMb);
     ponderBox_->setChecked(setup.ponder);
+    swap2Box_->setChecked(setup.swap2);
     const int oi = openingBox_->findData(setup.openingIndex);
     openingBox_->setCurrentIndex(oi >= 0 ? oi : 0);
     humanLimitBox_->setValue(setup.humanMoveLimitMs / 1000);
@@ -193,6 +196,7 @@ GameSetup SetupDialog::setup() const
     s.engineThreads = threadBox_->value();
     s.engineHashMb = hashBox_->value();
     s.ponder = ponderBox_->isChecked();
+    s.swap2 = swap2Box_->isChecked();
     s.openingIndex = openingBox_->currentData().toInt();
     s.humanMoveLimitMs = humanLimitBox_->value() * 1000;
     return s;
@@ -216,5 +220,6 @@ void SetupDialog::persist()
     settings.setValue(QStringLiteral("game/engineThreads"), s.engineThreads);
     settings.setValue(QStringLiteral("game/engineHashMb"), s.engineHashMb);
     settings.setValue(QStringLiteral("game/ponder"), s.ponder);
+    settings.setValue(QStringLiteral("game/swap2"), s.swap2);
 }
 

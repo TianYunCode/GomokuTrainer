@@ -26,6 +26,7 @@ private slots:
     void resignShowsResult();
     void setupDialogRenders();
     void matchDialogRuns();
+    void setupDialogSwap2();
 };
 
 static QString pickEngine(const QString &needle)
@@ -220,6 +221,20 @@ void UiTest::setupDialogRenders()
         qInfo() << "saved" << path;
     }
     QCOMPARE(dialog.setup().rule, RuleSet::Renju);
+}
+
+void UiTest::setupDialogSwap2()
+{
+    SetupDialog dialog;
+    GameSetup s;
+    s.rule = RuleSet::FreeStyle;
+    s.humanStone = Stone::White;
+    s.engineExe = pickEngine(QStringLiteral("Tito"));
+    s.swap2 = true;
+    dialog.setSetup(s);
+    QCOMPARE(dialog.setup().swap2, true);
+    QCOMPARE(dialog.setup().rule, RuleSet::FreeStyle);
+    QCOMPARE(dialog.setup().humanStone, Stone::White);
 }
 
 QTEST_MAIN(UiTest)

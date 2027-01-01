@@ -28,6 +28,7 @@ struct GameSetup {
     int engineThreads = 1;        // Rapfi 线程数
     int engineHashMb = 256;       // 哈希内存（MB，Rapfi/INFO max_memory）
     bool ponder = false;          // 后台思考（Rapfi）
+    bool swap2 = false;           // Swap2 开局（自由规则）
 };
 
 class SetupDialog : public QDialog {
@@ -63,6 +64,7 @@ private:
     QSpinBox *threadBox_ = nullptr;
     QSpinBox *hashBox_ = nullptr;
     QCheckBox *ponderBox_ = nullptr;
+    QCheckBox *swap2Box_ = nullptr;
 
     QVector<EngineEntry> engines_;
 };
