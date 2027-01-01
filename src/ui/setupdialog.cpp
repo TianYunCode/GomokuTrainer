@@ -106,6 +106,8 @@ SetupDialog::SetupDialog(QWidget *parent)
     form->addRow(QString(), swap2Box_);
     rifOpeningBox_ = new QCheckBox(tr("五手两打 / RIF 开局（连珠；26 定式 → 换色 → 双第五手二选一）"), optionsBox);
     form->addRow(QString(), rifOpeningBox_);
+    soosorv8Box_ = new QCheckBox(tr("Soosorv-8 开局（连珠；26 定式 → 两次换色 → 最多 8 个第五手候选）"), optionsBox);
+    form->addRow(QString(), soosorv8Box_);
     root->addWidget(optionsBox);
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
@@ -174,6 +176,7 @@ void SetupDialog::setSetup(const GameSetup &setup)
     ponderBox_->setChecked(setup.ponder);
     swap2Box_->setChecked(setup.swap2);
     rifOpeningBox_->setChecked(setup.rifOpening);
+    soosorv8Box_->setChecked(setup.soosorv8);
     const int oi = openingBox_->findData(setup.openingIndex);
     openingBox_->setCurrentIndex(oi >= 0 ? oi : 0);
     humanLimitBox_->setValue(setup.humanMoveLimitMs / 1000);
@@ -201,6 +204,7 @@ GameSetup SetupDialog::setup() const
     s.ponder = ponderBox_->isChecked();
     s.swap2 = swap2Box_->isChecked();
     s.rifOpening = rifOpeningBox_->isChecked();
+    s.soosorv8 = soosorv8Box_->isChecked();
     s.openingIndex = openingBox_->currentData().toInt();
     s.humanMoveLimitMs = humanLimitBox_->value() * 1000;
     return s;
@@ -226,5 +230,6 @@ void SetupDialog::persist()
     settings.setValue(QStringLiteral("game/ponder"), s.ponder);
     settings.setValue(QStringLiteral("game/swap2"), s.swap2);
     settings.setValue(QStringLiteral("game/rifOpening"), s.rifOpening);
+    settings.setValue(QStringLiteral("game/soosorv8"), s.soosorv8);
 }
 

@@ -89,6 +89,12 @@ private slots:
     bool placeRifProposal(int x, int y);
     void chooseRifProposal(int index);
     void checkRifStage();
+    void askSoosorvFirstSwap();
+    void askSoosorvSecondSwap();
+    void checkSoosorvStage();
+    bool placeSoosorvProposal(int x, int y);
+    void finishSoosorvProposals();
+    void rebuildSoosorvBoard();
 
 private:
     void buildUi();
@@ -181,6 +187,17 @@ private:
     bool rifProposing_ = false;
     QVector<QPoint> rifProposals_;
     int rifWhiteChoice_ = -1;
+    bool soosorv8_ = false;
+    bool soosorvFirstAsked_ = false;
+    bool soosorvSecondAsked_ = false;
+    bool soosorvProposing_ = false;
+    bool soosorvGenerating_ = false;
+    bool soosorvDone_ = false;
+    int soosorvN_ = 0;
+    QVector<QPoint> soosorvProposals_;
+    int soosorvOfferCount_ = 0;
+    QVector<QPoint> soosorvOfferPoints_;
+    QVector<Stone> soosorvOfferStones_;
     QAction *rowBottomAct_ = nullptr;
     QAction *themeAct_ = nullptr;
     QAction *soundAct_ = nullptr;

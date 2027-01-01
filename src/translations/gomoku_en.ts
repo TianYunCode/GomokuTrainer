@@ -805,6 +805,58 @@ Variations:
         <source>候选 2：%1</source>
         <translation>Proposal 2: %1</translation>
     </message>
+    <message>
+        <source>Soosorv-8：第一次换色</source>
+        <translation>Soosorv-8: first swap</translation>
+    </message>
+    <message>
+        <source>前三手已摆好。是否交换执子？</source>
+        <translation>The first three moves are set. Swap sides?</translation>
+    </message>
+    <message>
+        <source>换色</source>
+        <translation>Swap colors</translation>
+    </message>
+    <message>
+        <source>不换色</source>
+        <translation>Keep colors</translation>
+    </message>
+    <message>
+        <source>Soosorv-8：第二次换色</source>
+        <translation>Soosorv-8: second swap</translation>
+    </message>
+    <message>
+        <source>白方第 4 手已下。是否交换执子？</source>
+        <translation>White's 4th move is played. Swap sides?</translation>
+    </message>
+    <message>
+        <source>Soosorv-8：声明候选数</source>
+        <translation>Soosorv-8: declare number of proposals</translation>
+    </message>
+    <message>
+        <source>请声明第 5 手候选数量（1–8）：</source>
+        <translation>Declare the number of 5th-move proposals (1-8):</translation>
+    </message>
+    <message>
+        <source>Soosorv-8：请点选 %1 个不同的第 5 手候选点</source>
+        <translation>Soosorv-8: select %1 distinct 5th-move proposal points</translation>
+    </message>
+    <message>
+        <source>Soosorv-8：已选 %1 / %2 个候选点</source>
+        <translation>Soosorv-8: %1 / %2 proposals selected</translation>
+    </message>
+    <message>
+        <source>Soosorv-8：白方选择第 5 手</source>
+        <translation>Soosorv-8: White chooses the 5th move</translation>
+    </message>
+    <message>
+        <source>请选择保留哪一个黑方第 5 手候选：</source>
+        <translation>Choose which Black 5th-move proposal to keep:</translation>
+    </message>
+    <message>
+        <source>候选 %1：%2</source>
+        <translation>Proposal %1: %2</translation>
+    </message>
 </context>
 <context>
     <name>gomoku::MatchDialog</name>
@@ -1082,6 +1134,10 @@ Variations:
     <message>
         <source>五手两打 / RIF 开局（连珠；26 定式 → 换色 → 双第五手二选一）</source>
         <translation>Five-move double / RIF opening (Renju; 26 patterns -&gt; color choice -&gt; choose 1 of 2 fifth moves)</translation>
+    </message>
+    <message>
+        <source>Soosorv-8 开局（连珠；26 定式 → 两次换色 → 最多 8 个第五手候选）</source>
+        <translation>Soosorv-8 opening (Renju; 26 patterns -&gt; two swap chances -&gt; up to 8 fifth-move proposals)</translation>
     </message>
 </context>
 </TS>

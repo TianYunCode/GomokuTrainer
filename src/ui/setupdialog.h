@@ -30,6 +30,7 @@ struct GameSetup {
     bool ponder = false;          // 后台思考（Rapfi）
     bool swap2 = false;           // Swap2 开局（自由规则）
     bool rifOpening = false;      // RIF 开局 / 五手两打（连珠）
+    bool soosorv8 = false;        // Soosorv-8 开局（连珠）
 };
 
 class SetupDialog : public QDialog {
@@ -67,6 +68,7 @@ private:
     QCheckBox *ponderBox_ = nullptr;
     QCheckBox *swap2Box_ = nullptr;
     QCheckBox *rifOpeningBox_ = nullptr;
+    QCheckBox *soosorv8Box_ = nullptr;
 
     QVector<EngineEntry> engines_;
 };
